@@ -2,6 +2,10 @@
 
 Private full-stack workspace for SYP3 web-design prospect research. Team members paste scattered Markdown research, the app extracts structured client cards with OpenAI, saves them in MongoDB, and tracks outreach status.
 
+## Live website
+
+[https://clientdatasyp3.vercel.app/](https://clientdatasyp3.vercel.app/)
+
 Repository: https://github.com/Mdk7866-gif/clientdatasyp3
 
 ## Handoff rule
