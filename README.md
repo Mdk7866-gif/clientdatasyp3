@@ -21,7 +21,7 @@ A research file may contain category, business name, address, Google Maps link, 
 - Sidebar folders, such as city or batch folders, are listed newest first. The bottom of the sidebar has only a folder-name field and **+ Create**. Folder rows have edit and delete icons. Deleting a folder deletes its clients.
 - Navbar menus: Call, Success, Working, Pending, and Fail. Each has its own color, icon, and saved count.
 - Selected folder and status are stored in the URL (`/?folder=...&status=...`), so a refresh reopens the same menu. Data lives in MongoDB, not only in browser memory.
-- Main area: paste Markdown, then **Extract clients**. A progress bar shows reading, OpenAI extraction, and saving.
+- Main area: paste Markdown, then **Extract clients**. A progress bar shows reading, OpenAI extraction, and saving. After completion, a bottom-sheet alert reports success with saved/skipped counts, or failure with its error reason.
 - Extracted prospects become numbered client cards in `call`. Excluded, deferred, late-target, and other non-card research is appended to that folder’s note. Append does not overwrite, and an identical note block is not added twice. Save unsaved note edits before extracting.
 - The folder note is at the bottom of the page. It renders as Markdown by default, with links opening in a new tab. **Edit** switches to the raw Markdown editor, and **Save folder note** writes it back.
 - Client cards show the structured fields, listings, social profiles, listing signals, and why to approach. Each card has edit and delete icons, status actions, `Client note`, and `My note`.

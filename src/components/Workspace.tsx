@@ -140,11 +140,15 @@ function WorkspaceContent({ initialFolders }: { initialFolders: FolderRecord[] }
       setDataVersion((value) => value + 1);
       setMarkdown("");
       setProgress(100);
-      setProgressText(`Saved ${result.inserted} client${result.inserted === 1 ? "" : "s"}. Skipped ${result.skipped} duplicate${result.skipped === 1 ? "" : "s"}. Folder note updated.`);
+      const summary = `Saved ${result.inserted} client${result.inserted === 1 ? "" : "s"}. Skipped ${result.skipped} duplicate${result.skipped === 1 ? "" : "s"}. Folder note updated.`;
+      setProgressText(summary);
+      await dialog.alert("Extraction successful", summary);
     } catch (caught) {
       setProgress(0);
       setProgressText("");
-      setError(caught instanceof Error ? caught.message : "Extraction failed.");
+      const reason = caught instanceof Error ? caught.message : "Extraction failed.";
+      setError(reason);
+      await dialog.alert("Extraction failed", reason);
     } finally {
       setExtracting(false);
     }
