@@ -97,13 +97,22 @@ export async function extractResearch(markdown: string, existingNames: string[])
     status?: string;
     incomplete_details?: { reason?: string };
     output_text?: string;
+    output?: Array<{ type?: string; content?: Array<{ type?: string; text?: string }> }>;
   };
   if (!response.ok) throw new Error(payload.error?.message || "OpenAI extraction failed.");
   if (payload.status === "incomplete") {
     throw new Error("Extraction ran out of output space. Split the file into smaller parts and try again.");
   }
-  if (!payload.output_text) throw new Error("OpenAI returned no extraction.");
-  const parsed = JSON.parse(payload.output_text) as { clients?: NewClient[]; folderNote?: string };
+  const outputText = payload.output_text || (payload.output ?? [])
+    .flatMap((item) => item.content ?? [])
+    .filter((part) => part.type === "output_text" && part.text)
+    .map((part) => part.text)
+    .join("\n");
+  if (!outputText) {
+    const types = (payload.output ?? []).map((item) => item.type || "unknown").join(", ") || "none";
+    throw new Error(`OpenAI returned no extraction text. Response status: ${payload.status || "unknown"}; output items: ${types}.`);
+  }
+  const parsed = JSON.parse(outputText) as { clients?: NewClient[]; folderNote?: string };
   const clients = (parsed.clients ?? [])
     .map((item) => ({
       businessName: clean(item.businessName),

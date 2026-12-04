@@ -88,6 +88,6 @@ npm run build
 ## Current decisions
 
 - One shared password protects the site; there are no per-user accounts yet.
-- Extraction is synchronous and suitable for a normal pasted research file. Very large files should be split; the API limit is 120,000 characters. The Responses request omits sampling parameters and allows up to 32,000 output tokens.
+- Extraction is synchronous and suitable for a normal pasted research file. Very large files should be split; the API limit is 120,000 characters. The Responses request omits sampling parameters and allows up to 32,000 output tokens. The raw HTTP response does not include the SDK-only `output_text` field, so the server reads `output[].content[]` items with type `output_text`.
 - A folder note is appended only when the extracted note text is not already contained in the saved note, which avoids duplicating the same excluded-candidate section on a repeated paste.
 - No live website is deployed yet.
