@@ -6,19 +6,8 @@ import Navbar from "./Navbar";
 import Sidebar from "./Sidebar";
 import ClientCard from "./ClientCard";
 import DialogProvider, { useDialog } from "./DialogProvider";
+import FolderNote from "./FolderNote";
 import { STATUSES, type ClientRecord, type ClientStatus, type FolderRecord } from "@/lib/types";
-
-function FolderNote({ initial, onChange, onSave }: { initial: string; onChange: (note: string, dirty: boolean) => void; onSave: () => Promise<void> }) {
-  const [note, setNote] = useState(initial);
-  return (
-    <section className="panel grid gap-3 p-4">
-      <label htmlFor="folder-note" className="font-semibold">Folder note</label>
-      <p className="text-sm text-zinc-600">Research context, excluded businesses, and late-target notes for this folder. New extractions append here.</p>
-      <textarea id="folder-note" value={note} onChange={(event) => { setNote(event.target.value); onChange(event.target.value, event.target.value !== initial); }} rows={8} className="rounded-xl border border-zinc-300 p-3" />
-      <button onClick={onSave} className="h-11 rounded-xl bg-zinc-900 px-4 text-sm font-semibold text-white">Save folder note</button>
-    </section>
-  );
-}
 
 const emptyCounts: Record<ClientStatus, number> = { call: 0, pending: 0, working: 0, success: 0, fail: 0 };
 

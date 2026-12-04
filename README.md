@@ -1,36 +1,53 @@
 # SYP3 Client Data
 
-Private full-stack workspace for organizing SYP3 web-design prospect research, extracting structured client records from scattered Markdown, and tracking outreach status.
+Private full-stack workspace for SYP3 web-design prospect research. Team members paste scattered Markdown research, the app extracts structured client cards with OpenAI, saves them in MongoDB, and tracks outreach status.
+
+Repository: https://github.com/Mdk7866-gif/clientdatasyp3
+
+## Handoff rule
+
+After every meaningful website change, update this README before finishing. Keep it specific to the actual code and remove stale notes. A new agent should be able to continue from this file without another explanation. The newest explicit user instruction overrides an older note here.
 
 ## Business context
 
-SYP3 is a planned web design business focused mainly on small businesses in India. Prospect research commonly covers interior and kitchen design, home builders, wedding venues, clinics, photographers, restaurants, and other local businesses supplied by the team.
+SYP3 is a planned web design business focused mainly on small businesses in India. Research often covers interior and kitchen design, home builders, wedding venues, clinics, photographers, restaurants, and other local businesses supplied by the team.
 
-Research files may contain business category, business name, address, Google Maps link, third-party listings, phone numbers and emails, social profiles with follower and activity evidence, listing signals, a dedicated website, and a reason to approach the business. Source files can be scattered; missing information must remain blank rather than being invented.
+A research file may contain category, business name, address, Google Maps link, third-party listings, phones and emails, social profiles with follower and activity evidence, listing signals, a dedicated website, and why to approach the business. Files can be scattered. Missing fields stay empty; never invent contacts, links, ratings, or followers.
 
 ## What is implemented
 
-- Password-protected single-user workspace using `WEBSITE_PASSWORD`.
-- Mobile-first navbar and sidebar. The navbar filters clients by `call`, `success`, `working`, `pending`, and `fail`, each with its own color and icon. Cards in the open menu are numbered. On mobile, the navbar has a Folders button. There is no logout button. The sidebar bottom has only a folder-name field and + Create.
-- Edit and delete actions use icons. Confirmations and action alerts use a bottom sheet that slides up, not the browser dialog.
-- Status buttons show a moving state until MongoDB confirms the change. The folder note is at the bottom of the folder page.
-- Sidebar folders such as city or batch folders. Newest folders appear first. `+ Create` stays at the bottom of the sidebar, and selecting a folder loads it in the main area. Folder names can be edited, and deleting a folder deletes its clients.
-- Markdown paste area with `Extract clients`. Extraction uses OpenAI model `gpt-6-luna` through the Responses API, with `reasoning.effort` set to `low`. Do not send `temperature`: GPT-6 Luna rejects every value except the default while reasoning. The page shows progress text and a progress bar, then saves new client cards.
-- Each folder has one editable folder note. Extraction appends excluded or deferred businesses, late targets, verification warnings, and other important non-card context. It does not overwrite the saved note. Save unsaved note edits before extracting.
-- Client cards show the structured fields and external links. Every card can be edited or deleted, and each has `Client note` and `My note`.
-- New records start in `call`. Status buttons move a card between navbar menus. The selected folder and status are stored in the page URL, so a refresh reopens the same menu. Menu buttons show saved counts. Data is stored in MongoDB and is not kept only in browser memory.
-- Duplicate protection uses a normalized business-name key: lowercase, Unicode-normalized, punctuation removed, and whitespace collapsed. It is unique per folder.
+- Password login using `WEBSITE_PASSWORD`. There is no logout button anywhere.
+- Mobile-first workspace. On a phone, the navbar has a **Folders** button that opens the sidebar.
+- Sidebar folders, such as city or batch folders, are listed newest first. The bottom of the sidebar has only a folder-name field and **+ Create**. Folder rows have edit and delete icons. Deleting a folder deletes its clients.
+- Navbar menus: Call, Success, Working, Pending, and Fail. Each has its own color, icon, and saved count.
+- Selected folder and status are stored in the URL (`/?folder=...&status=...`), so a refresh reopens the same menu. Data lives in MongoDB, not only in browser memory.
+- Main area: paste Markdown, then **Extract clients**. A progress bar shows reading, OpenAI extraction, and saving.
+- Extracted prospects become numbered client cards in `call`. Excluded, deferred, late-target, and other non-card research is appended to that folder’s note. Append does not overwrite, and an identical note block is not added twice. Save unsaved note edits before extracting.
+- The folder note is at the bottom of the page. It renders as Markdown by default, with links opening in a new tab. **Edit** switches to the raw Markdown editor, and **Save folder note** writes it back.
+- Client cards show the structured fields, listings, social profiles, listing signals, and why to approach. Each card has edit and delete icons, status actions, `Client note`, and `My note`.
+- Status buttons show **Moving…** until MongoDB confirms the move. Confirmations and action alerts use a bottom sheet that slides up. Do not use `window.alert` or `window.confirm`.
+- Duplicate protection is per folder and uses a normalized business name: Unicode-normalized, lowercase, punctuation removed, and whitespace collapsed.
 
-## Routes and important files
+## OpenAI extraction
+
+- Model: `gpt-6-luna`
+- API: `POST https://api.openai.com/v1/responses`
+- Reasoning effort: `low`
+- Do not send `temperature`, `top_p`, or `logprobs`. While reasoning, GPT-6 Luna rejects every temperature except the default.
+- Structured output uses `text.format` with strict JSON schema. The schema returns `clients` and `folderNote`.
+- Read the answer from `output[].content[]` items whose type is `output_text`. The raw HTTP response does not include the SDK-only `output_text` field.
+- Maximum output tokens: 32,000. Request timeout: 180 seconds. Paste limit: 120,000 characters.
+
+## Routes and files
 
 - `/` — login or workspace
-- `/api/auth` — create or clear the httpOnly session cookie
+- `/api/auth` — create the httpOnly session cookie
 - `/api/folders` — list and create folders
-- `/api/folders/[id]` — rename a folder, save its note, or delete the folder and its clients
-- `/api/clients` — list clients for a folder and status
-- `/api/clients/[id]` — update client fields, notes, and status, or delete the client
-- `/api/extract` — extract clients, save new cards, and append the folder note
-- `src/components/Navbar.tsx`, `Sidebar.tsx`, `Workspace.tsx`, `ClientCard.tsx`
+- `/api/folders/[id]` — rename, save the note, or delete the folder and its clients
+- `/api/clients` — list clients, or return status counts with `counts=1`
+- `/api/clients/[id]` — update fields, notes, and status, or delete the client
+- `/api/extract` — extract, save new cards, and append the folder note
+- `src/components/Navbar.tsx`, `Sidebar.tsx`, `Workspace.tsx`, `ClientCard.tsx`, `FolderNote.tsx`, `DialogProvider.tsx`
 - `src/lib/mongodb.ts`, `repositories.ts`, `openai.ts`, `auth.ts`
 
 ## MongoDB schema
@@ -42,7 +59,7 @@ Database: `clientdatasyp3`
 - `_id`: ObjectId
 - `name`: string, display name
 - `normalizedName`: string, unique
-- `note`: string; one shared research note for the folder. Missing values on older records are treated as empty.
+- `note`: string; one Markdown research note for the folder. Missing values on older records are empty.
 - `createdAt`, `updatedAt`: Date
 
 ### `clients`
@@ -59,7 +76,7 @@ Database: `clientdatasyp3`
 - `status`: `call | pending | working | success | fail`
 - `createdAt`, `updatedAt`: Date
 
-Indexes: unique `folders.normalizedName`; unique `clients.folderId + normalizedName`; `clients.folderId + status + updatedAt`. Folders are listed newest first by `createdAt`.
+Indexes: unique `folders.normalizedName`; unique `clients.folderId + normalizedName`; `clients.folderId + status + updatedAt`.
 
 ## Environment
 
@@ -71,7 +88,7 @@ Indexes: unique `folders.normalizedName`; unique `clients.folderId + normalizedN
 
 The OpenAI key is read only on the server. The database credential was shared in chat and should be rotated in MongoDB Atlas.
 
-## Run and verify
+## Run
 
 Requires Node.js 20.9 or later.
 
@@ -80,16 +97,11 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`. Production checks:
-
-```bash
-npm run lint
-npm run build
-```
+Open `http://localhost:3000`. Check with `npm run lint` and `npm run build`.
 
 ## Current decisions
 
-- One shared password protects the site; there are no per-user accounts yet.
-- Extraction is synchronous and suitable for a normal pasted research file. Very large files should be split; the API limit is 120,000 characters. The Responses request omits sampling parameters and allows up to 32,000 output tokens. The raw HTTP response does not include the SDK-only `output_text` field, so the server reads `output[].content[]` items with type `output_text`.
-- A folder note is appended only when the extracted note text is not already contained in the saved note, which avoids duplicating the same excluded-candidate section on a repeated paste.
+- One shared password protects the site. There are no user accounts and no logout control.
+- Frontend is Next.js App Router, TypeScript, and Tailwind. Backend routes are Next.js route handlers. Database is MongoDB. No separate backend service.
+- Extraction is synchronous. Split very large research files.
 - No live website is deployed yet.
