@@ -12,10 +12,12 @@ const items: Array<{ status: ClientStatus; label: string }> = [
 
 export default function Navbar({
   active,
+  counts,
   onChange,
   onLogout,
 }: {
   active: ClientStatus;
+  counts: Record<ClientStatus, number>;
   onChange: (status: ClientStatus) => void;
   onLogout: () => void;
 }) {
@@ -33,7 +35,7 @@ export default function Navbar({
           <button key={item.status} aria-current={active === item.status ? "page" : undefined}
             onClick={() => onChange(item.status)}
             className={`h-10 shrink-0 rounded-full px-4 text-sm font-semibold ${active === item.status ? "bg-teal-800 text-white" : "bg-zinc-100 text-zinc-700"}`}>
-            {item.label}
+            {item.label} ({counts[item.status]})
           </button>
         ))}
       </nav>

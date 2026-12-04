@@ -140,6 +140,17 @@ export async function deleteFolder(folderId: string): Promise<void> {
   if (!result.deletedCount) throw new Error("Folder not found.");
 }
 
+export async function clientCounts(folderId: string): Promise<Record<ClientStatus, number>> {
+  const { clients } = await collections();
+  const rows = await clients.aggregate<{ _id: ClientStatus; count: number }>([
+    { $match: { folderId: id(folderId) } },
+    { $group: { _id: "$status", count: { $sum: 1 } } },
+  ]).toArray();
+  const counts: Record<ClientStatus, number> = { call: 0, pending: 0, working: 0, success: 0, fail: 0 };
+  for (const row of rows) if (row._id in counts) counts[row._id] = row.count;
+  return counts;
+}
+
 export async function listClients(folderId: string, status?: ClientStatus): Promise<ClientRecord[]> {
   const { clients } = await collections();
   const query: Document = { folderId: id(folderId) };

@@ -16,7 +16,7 @@ Research files may contain business category, business name, address, Google Map
 - Markdown paste area with `Extract clients`. Extraction uses OpenAI model `gpt-6-luna` through the Responses API, with `reasoning.effort` set to `low`. Do not send `temperature`: GPT-6 Luna rejects every value except the default while reasoning. The page shows progress text and a progress bar, then saves new client cards.
 - Each folder has one editable folder note. Extraction appends excluded or deferred businesses, late targets, verification warnings, and other important non-card context. It does not overwrite the saved note. Save unsaved note edits before extracting.
 - Client cards show the structured fields and external links. Every card can be edited or deleted, and each has `Client note` and `My note`.
-- New records start in `call`. Status buttons move a card between navbar menus.
+- New records start in `call`. Status buttons move a card between navbar menus. The selected folder and status are stored in the page URL, so a refresh reopens the same menu. Menu buttons show saved counts. Data is stored in MongoDB and is not kept only in browser memory.
 - Duplicate protection uses a normalized business-name key: lowercase, Unicode-normalized, punctuation removed, and whitespace collapsed. It is unique per folder.
 
 ## Routes and important files

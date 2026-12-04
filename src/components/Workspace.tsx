@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Navbar from "./Navbar";
 import Sidebar from "./Sidebar";
 import ClientCard from "./ClientCard";
-import type { ClientRecord, ClientStatus, FolderRecord } from "@/lib/types";
+import { STATUSES, type ClientRecord, type ClientStatus, type FolderRecord } from "@/lib/types";
 
 function FolderNote({ initial, onChange, onSave }: { initial: string; onChange: (note: string, dirty: boolean) => void; onSave: () => Promise<void> }) {
   const [note, setNote] = useState(initial);
@@ -19,8 +19,14 @@ function FolderNote({ initial, onChange, onSave }: { initial: string; onChange: 
   );
 }
 
+const emptyCounts: Record<ClientStatus, number> = { call: 0, pending: 0, working: 0, success: 0, fail: 0 };
+
+function statusFromUrl(value: string | null): ClientStatus {
+  return STATUSES.includes(value as ClientStatus) ? value as ClientStatus : "call";
+}
+
 async function read<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, init);
+  const response = await fetch(url, { ...init, cache: "no-store" });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || "Request failed.");
   return data as T;
@@ -28,10 +34,14 @@ async function read<T>(url: string, init?: RequestInit): Promise<T> {
 
 export default function Workspace({ initialFolders }: { initialFolders: FolderRecord[] }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const requestedFolder = searchParams.get("folder");
   const [folders, setFolders] = useState(initialFolders);
-  const [folderId, setFolderId] = useState(initialFolders[0]?.id ?? "");
-  const [status, setStatus] = useState<ClientStatus>("call");
+  const [folderId, setFolderId] = useState(initialFolders.some((folder) => folder.id === requestedFolder) ? requestedFolder ?? "" : initialFolders[0]?.id ?? "");
+  const [status, setStatus] = useState<ClientStatus>(statusFromUrl(searchParams.get("status")));
   const [clients, setClients] = useState<ClientRecord[]>([]);
+  const [counts, setCounts] = useState(emptyCounts);
+  const [dataVersion, setDataVersion] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [markdown, setMarkdown] = useState("");
   const noteState = useRef({ note: initialFolders[0]?.note ?? "", dirty: false });
@@ -42,11 +52,21 @@ export default function Workspace({ initialFolders }: { initialFolders: FolderRe
   const [error, setError] = useState("");
 
   useEffect(() => {
+    const params = new URLSearchParams();
+    if (folderId) params.set("folder", folderId);
+    params.set("status", status);
+    router.replace(`/?${params.toString()}`, { scroll: false });
+  }, [folderId, status, router]);
+
+  useEffect(() => {
     if (!folderId) return;
     read<ClientRecord[]>(`/api/clients?folderId=${folderId}&status=${status}`)
       .then(setClients)
       .catch((caught) => setError(caught.message));
-  }, [folderId, status]);
+    read<Record<ClientStatus, number>>(`/api/clients?folderId=${folderId}&counts=1`)
+      .then(setCounts)
+      .catch((caught) => setError(caught.message));
+  }, [folderId, status, dataVersion]);
 
   function selectFolder(id: string) {
     const next = folders.find((folder) => folder.id === id);
@@ -112,7 +132,7 @@ export default function Workspace({ initialFolders }: { initialFolders: FolderRe
       noteState.current = { note: result.folderNote, dirty: false };
       setNoteEditorKey((value) => value + 1);
       setStatus("call");
-      setClients(await read(`/api/clients?folderId=${folderId}&status=call`));
+      setDataVersion((value) => value + 1);
       setMarkdown("");
       setProgress(100);
       setProgressText(`Saved ${result.inserted} client${result.inserted === 1 ? "" : "s"}. Skipped ${result.skipped} duplicate${result.skipped === 1 ? "" : "s"}. Folder note updated.`);
@@ -130,6 +150,7 @@ export default function Workspace({ initialFolders }: { initialFolders: FolderRe
       method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: next }),
     });
     setClients((current) => current.filter((client) => client.id !== id));
+    setDataVersion((value) => value + 1);
   }
 
   async function saveClient(next: ClientRecord) {
@@ -144,6 +165,7 @@ export default function Workspace({ initialFolders }: { initialFolders: FolderRe
     if (!window.confirm(`Delete “${client?.businessName ?? "this client"}”?`)) return;
     await read(`/api/clients/${id}`, { method: "DELETE" });
     setClients((current) => current.filter((item) => item.id !== id));
+    setDataVersion((value) => value + 1);
   }
 
   const folder = folders.find((item) => item.id === folderId);
@@ -153,7 +175,7 @@ export default function Workspace({ initialFolders }: { initialFolders: FolderRe
       <Sidebar folders={folders} activeId={folderId} open={sidebarOpen} onClose={() => setSidebarOpen(false)}
         onSelect={selectFolder} onCreate={createFolder} onRename={renameFolder} onDelete={deleteFolder} />
       <div className="min-w-0">
-        <Navbar active={status} onChange={setStatus} onLogout={async () => { await fetch("/api/auth", { method: "DELETE" }); router.refresh(); }} />
+        <Navbar active={status} counts={counts} onChange={setStatus} onLogout={async () => { await fetch("/api/auth", { method: "DELETE" }); router.refresh(); }} />
         <main className="mx-auto grid w-full max-w-5xl gap-4 px-3 py-4 sm:px-5">
           <div>
             <button onClick={() => setSidebarOpen(true)} className="mb-2 h-10 rounded-lg bg-white px-3 text-sm font-semibold ring-1 ring-zinc-300 lg:hidden">Folders</button>
@@ -181,7 +203,7 @@ export default function Workspace({ initialFolders }: { initialFolders: FolderRe
           {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
           <section className="grid gap-4">
             {clients.map((client) => <ClientCard key={client.id} client={client} onStatus={changeStatus} onSave={saveClient} onDelete={deleteClient} />)}
-            {folder && !clients.length && <p className="panel p-5 text-sm text-zinc-600">No clients in this menu yet.</p>}
+            {folder && !clients.length && <p className="panel p-5 text-sm text-zinc-600">No clients in {status}. Saved clients stay in MongoDB under their current menu: {STATUSES.filter((item) => counts[item] > 0).map((item) => `${item} (${counts[item]})`).join(", ") || "none yet"}.</p>}
           </section>
         </main>
       </div>
