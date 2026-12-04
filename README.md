@@ -11,7 +11,9 @@ Research files may contain business category, business name, address, Google Map
 ## What is implemented
 
 - Password-protected single-user workspace using `WEBSITE_PASSWORD`.
-- Mobile-first navbar and sidebar. The navbar filters clients by `call`, `success`, `working`, `pending`, and `fail`.
+- Mobile-first navbar and sidebar. The navbar filters clients by `call`, `success`, `working`, `pending`, and `fail`, each with its own color and icon. Cards in the open menu are numbered. On mobile, the navbar has a Folders button instead of Logout; Logout is at the bottom of the sidebar.
+- Edit and delete actions use icons. Confirmations and action alerts use a bottom sheet that slides up, not the browser dialog.
+- Status buttons show a moving state until MongoDB confirms the change. The folder note is at the bottom of the folder page.
 - Sidebar folders such as city or batch folders. Newest folders appear first. `+ Create` stays at the bottom of the sidebar, and selecting a folder loads it in the main area. Folder names can be edited, and deleting a folder deletes its clients.
 - Markdown paste area with `Extract clients`. Extraction uses OpenAI model `gpt-6-luna` through the Responses API, with `reasoning.effort` set to `low`. Do not send `temperature`: GPT-6 Luna rejects every value except the default while reasoning. The page shows progress text and a progress bar, then saves new client cards.
 - Each folder has one editable folder note. Extraction appends excluded or deferred businesses, late targets, verification warnings, and other important non-card context. It does not overwrite the saved note. Save unsaved note edits before extracting.

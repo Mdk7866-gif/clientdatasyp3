@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { STATUSES, type ClientRecord, type ClientStatus, type Listing, type SocialProfile } from "@/lib/types";
+import { Icon } from "./icons";
+import { STATUS_STYLE } from "./status-style";
+import { useDialog } from "./DialogProvider";
 
 function lines(value: string): string[] {
   return value.split("\n").map((item) => item.trim()).filter(Boolean);
@@ -16,11 +19,13 @@ const fieldClass = "w-full rounded-lg border border-zinc-300 p-2";
 
 export default function ClientCard({
   client,
+  number,
   onStatus,
   onSave,
   onDelete,
 }: {
   client: ClientRecord;
+  number: number;
   onStatus: (id: string, status: ClientStatus) => Promise<void>;
   onSave: (client: ClientRecord) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
@@ -29,6 +34,9 @@ export default function ClientCard({
   const [draft, setDraft] = useState(client);
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
+  const [movingTo, setMovingTo] = useState<ClientStatus | null>(null);
+  const dialog = useDialog();
+  const style = STATUS_STYLE[client.status];
 
   function update(changes: Partial<ClientRecord>) {
     setDraft((current) => ({ ...current, ...changes }));
@@ -40,6 +48,17 @@ export default function ClientCard({
 
   function updateSocial(index: number, changes: Partial<SocialProfile>) {
     update({ socialProfiles: draft.socialProfiles.map((item, itemIndex) => itemIndex === index ? { ...item, ...changes } : item) });
+  }
+
+  async function move(status: ClientStatus) {
+    setMovingTo(status);
+    setMessage("");
+    try {
+      await onStatus(client.id, status);
+    } catch (error) {
+      setMovingTo(null);
+      await dialog.alert("Could not move client", error instanceof Error ? error.message : "Try again.");
+    }
   }
 
   async function save() {
@@ -62,16 +81,19 @@ export default function ClientCard({
   }
 
   return (
-    <article className="panel grid gap-4 p-4">
+    <article className={`panel grid gap-4 p-4 ${style.card}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h3 className="text-lg font-semibold">{client.businessName}</h3>
-          <p className="text-sm text-zinc-600">{client.category || "Category not provided"}</p>
+        <div className="flex min-w-0 gap-3">
+          <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl text-base font-bold ${style.badge}`}>{number}</span>
+          <div className="min-w-0">
+            <h3 className="text-lg font-semibold">{client.businessName}</h3>
+            <p className="text-sm text-zinc-600">{client.category || "Category not provided"}</p>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-bold uppercase">{client.status}</span>
-          <button onClick={() => { setDraft(client); setEditing((value) => !value); }} className="h-10 rounded-lg px-3 text-sm font-semibold ring-1 ring-zinc-300">{editing ? "Close" : "Edit"}</button>
-          <button onClick={() => onDelete(client.id)} className="h-10 rounded-lg px-3 text-sm font-semibold text-red-700 ring-1 ring-red-200">Delete</button>
+        <div className="flex items-center gap-2">
+          <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${style.badge}`}><Icon name={client.status} className="h-3.5 w-3.5" /> {style.label}</span>
+          <button aria-label={editing ? "Close editor" : `Edit ${client.businessName}`} onClick={() => { setDraft(client); setEditing((value) => !value); }} className="grid h-11 w-11 place-items-center rounded-lg ring-1 ring-zinc-300"><Icon name={editing ? "close" : "edit"} /></button>
+          <button aria-label={`Delete ${client.businessName}`} onClick={() => onDelete(client.id)} className="grid h-11 w-11 place-items-center rounded-lg text-rose-700 ring-1 ring-rose-200"><Icon name="delete" /></button>
         </div>
       </div>
 
@@ -136,11 +158,20 @@ export default function ClientCard({
       )}
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        {STATUSES.map((status) => (
-          <button key={status} disabled={status === client.status} onClick={() => onStatus(client.id, status)}
-            className="h-11 rounded-lg bg-zinc-900 text-sm font-semibold capitalize text-white disabled:bg-teal-800">{status}</button>
-        ))}
+        {STATUSES.map((status) => {
+          const item = STATUS_STYLE[status];
+          const current = status === client.status;
+          const moving = movingTo === status;
+          return (
+            <button key={status} disabled={current || movingTo !== null} onClick={() => move(status)}
+              className={`flex h-11 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold ${current || moving ? item.active : item.idle}`}>
+              {moving ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" /> : <Icon name={status} className="h-4 w-4" />}
+              {moving ? "Moving…" : item.label}
+            </button>
+          );
+        })}
       </div>
+      {movingTo && <p className="text-sm font-medium" role="status">Moving {client.businessName} to {STATUS_STYLE[movingTo].label}…</p>}
       <div className="grid gap-3">
         <label className="grid gap-1 text-sm font-medium">Client note
           <textarea value={editing ? draft.clientNote : client.clientNote} onChange={(event) => { setEditing(true); update({ clientNote: event.target.value }); }} rows={3} className={fieldClass} />

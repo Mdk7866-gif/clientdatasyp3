@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import type { FolderRecord } from "@/lib/types";
+import { Icon } from "./icons";
 
 export default function Sidebar({
   folders,
@@ -12,6 +13,7 @@ export default function Sidebar({
   onCreate,
   onRename,
   onDelete,
+  onLogout,
 }: {
   folders: FolderRecord[];
   activeId: string;
@@ -21,6 +23,7 @@ export default function Sidebar({
   onCreate: (name: string) => Promise<void>;
   onRename: (id: string, name: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+  onLogout: () => void;
 }) {
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
@@ -69,10 +72,10 @@ export default function Sidebar({
                 <div className="flex items-center gap-1">
                   <button onClick={() => { onSelect(folder.id); onClose(); }} aria-current={activeId === folder.id ? "page" : undefined}
                     className="min-h-11 flex-1 rounded-lg px-2 text-left font-medium">{folder.name}</button>
-                  <button aria-label={`Rename ${folder.name}`} onClick={() => { setEditingId(folder.id); setEditName(folder.name); }} className="h-10 rounded-lg px-2 text-sm font-semibold">Edit</button>
+                  <button aria-label={`Rename ${folder.name}`} onClick={() => { setEditingId(folder.id); setEditName(folder.name); }} className="grid h-11 w-11 place-items-center rounded-lg hover:bg-white"><Icon name="edit" /></button>
                   <button aria-label={`Delete ${folder.name}`} onClick={async () => {
                     try { await onDelete(folder.id); } catch (caught) { setError(caught instanceof Error ? caught.message : "Could not delete folder."); }
-                  }} className="h-10 rounded-lg px-2 text-sm font-semibold text-red-700">Delete</button>
+                  }} className="grid h-11 w-11 place-items-center rounded-lg text-rose-700 hover:bg-white"><Icon name="delete" /></button>
                 </div>
               )}
             </div>
@@ -90,6 +93,7 @@ export default function Sidebar({
           )}
           {error && <p className="mb-2 text-sm text-red-700">{error}</p>}
           <button onClick={() => setCreating((value) => !value)} className="h-11 w-full rounded-lg bg-teal-800 text-sm font-semibold text-white">+ Create</button>
+          <button onClick={onLogout} className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold ring-1 ring-zinc-300"><Icon name="logout" /> Logout</button>
         </div>
       </aside>
     </>
