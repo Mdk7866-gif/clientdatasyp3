@@ -23,12 +23,14 @@ export default function ClientCard({
   onStatus,
   onSave,
   onDelete,
+  deleting,
 }: {
   client: ClientRecord;
   number: number;
   onStatus: (id: string, status: ClientStatus) => Promise<void>;
   onSave: (client: ClientRecord) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+  deleting: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(client);
@@ -81,7 +83,8 @@ export default function ClientCard({
   }
 
   return (
-    <article className={`panel grid gap-4 p-4 ${style.card}`}>
+    <article className={`panel grid gap-4 p-4 ${style.card} ${deleting ? "opacity-70" : ""}`}>
+      {deleting && <p className="flex items-center gap-2 text-sm font-semibold text-rose-800" role="status"><span className="h-4 w-4 animate-spin rounded-full border-2 border-rose-700 border-r-transparent" /> Deleting client…</p>}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 gap-3">
           <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl text-base font-bold ${style.badge}`}>{number}</span>
@@ -93,7 +96,9 @@ export default function ClientCard({
         <div className="flex items-center gap-2">
           <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${style.badge}`}><Icon name={client.status} className="h-3.5 w-3.5" /> {style.label}</span>
           <button aria-label={editing ? "Close editor" : `Edit ${client.businessName}`} onClick={() => { setDraft(client); setEditing((value) => !value); }} className="grid h-11 w-11 place-items-center rounded-lg ring-1 ring-zinc-300"><Icon name={editing ? "close" : "edit"} /></button>
-          <button aria-label={`Delete ${client.businessName}`} onClick={() => onDelete(client.id)} className="grid h-11 w-11 place-items-center rounded-lg text-rose-700 ring-1 ring-rose-200"><Icon name="delete" /></button>
+          <button aria-label={deleting ? `Deleting ${client.businessName}` : `Delete ${client.businessName}`} disabled={deleting} onClick={() => onDelete(client.id)} className="grid h-11 w-11 place-items-center rounded-lg text-rose-700 ring-1 ring-rose-200 disabled:opacity-60">
+            {deleting ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-rose-700 border-r-transparent" /> : <Icon name="delete" />}
+          </button>
         </div>
       </div>
 

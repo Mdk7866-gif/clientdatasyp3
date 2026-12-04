@@ -25,7 +25,7 @@ A research file may contain category, business name, address, Google Maps link, 
 - Extracted prospects become numbered client cards in `call`. Excluded, deferred, late-target, and other non-card research is appended to that folder’s note. Append does not overwrite, and an identical note block is not added twice. Save unsaved note edits before extracting.
 - The folder note is at the bottom of the page. It renders as Markdown by default, with links opening in a new tab. **Edit** switches to the raw Markdown editor, and **Save folder note** writes it back.
 - Client cards show the structured fields, listings, social profiles, listing signals, and why to approach. Each card has edit and delete icons, status actions, `Client note`, and `My note`.
-- Status buttons show **Moving…** until MongoDB confirms the move. Confirmations and action alerts use a bottom sheet that slides up. Do not use `window.alert` or `window.confirm`.
+- Status buttons show **Moving…** until MongoDB confirms the move. Folder and client deletion show an inline spinner and progress label while the request is running; failed deletes show a bottom-sheet error. Confirmations and action alerts use a bottom sheet that slides up. Do not use `window.alert` or `window.confirm`.
 - Duplicate protection is per folder and uses a normalized business name: Unicode-normalized, lowercase, punctuation removed, and whitespace collapsed.
 
 ## OpenAI extraction

@@ -40,6 +40,8 @@ function WorkspaceContent({ initialFolders }: { initialFolders: FolderRecord[] }
   const [clients, setClients] = useState<ClientRecord[]>([]);
   const [counts, setCounts] = useState(emptyCounts);
   const [dataVersion, setDataVersion] = useState(0);
+  const [deletingFolderId, setDeletingFolderId] = useState("");
+  const [deletingClientId, setDeletingClientId] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [markdown, setMarkdown] = useState("");
   const noteState = useRef({ note: initialFolders[0]?.note ?? "", dirty: false });
@@ -99,10 +101,19 @@ function WorkspaceContent({ initialFolders }: { initialFolders: FolderRecord[] }
       danger: true,
     });
     if (!confirmed) return;
-    await read(`/api/folders/${id}`, { method: "DELETE" });
-    const remaining = folders.filter((item) => item.id !== id);
-    setFolders(remaining);
-    if (folderId === id) selectFolder(remaining[0]?.id ?? "");
+    setDeletingFolderId(id);
+    try {
+      await read(`/api/folders/${id}`, { method: "DELETE" });
+      const remaining = folders.filter((item) => item.id !== id);
+      setFolders(remaining);
+      if (folderId === id) selectFolder(remaining[0]?.id ?? "");
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : "Could not delete folder.";
+      setError(message);
+      await dialog.alert("Folder deletion failed", message);
+    } finally {
+      setDeletingFolderId("");
+    }
   }
 
   async function saveFolderNote() {
@@ -178,9 +189,18 @@ function WorkspaceContent({ initialFolders }: { initialFolders: FolderRecord[] }
       danger: true,
     });
     if (!confirmed) return;
-    await read(`/api/clients/${id}`, { method: "DELETE" });
-    setClients((current) => current.filter((item) => item.id !== id));
-    setDataVersion((value) => value + 1);
+    setDeletingClientId(id);
+    try {
+      await read(`/api/clients/${id}`, { method: "DELETE" });
+      setClients((current) => current.filter((item) => item.id !== id));
+      setDataVersion((value) => value + 1);
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : "Could not delete client.";
+      setError(message);
+      await dialog.alert("Client deletion failed", message);
+    } finally {
+      setDeletingClientId("");
+    }
   }
 
   const folder = folders.find((item) => item.id === folderId);
@@ -188,7 +208,7 @@ function WorkspaceContent({ initialFolders }: { initialFolders: FolderRecord[] }
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[288px_1fr]">
       <Sidebar folders={folders} activeId={folderId} open={sidebarOpen} onClose={() => setSidebarOpen(false)}
-        onSelect={selectFolder} onCreate={createFolder} onRename={renameFolder} onDelete={deleteFolder} />
+        onSelect={selectFolder} onCreate={createFolder} onRename={renameFolder} onDelete={deleteFolder} deletingFolderId={deletingFolderId} />
       <div className="min-w-0">
         <Navbar active={status} counts={counts} onChange={setStatus} onOpenFolders={() => setSidebarOpen(true)} />
         <main className="mx-auto grid w-full max-w-5xl gap-4 px-3 py-4 sm:px-5">
@@ -213,7 +233,7 @@ function WorkspaceContent({ initialFolders }: { initialFolders: FolderRecord[] }
           )}
           {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
           <section className="grid gap-4">
-            {clients.map((client, index) => <ClientCard key={client.id} client={client} number={index + 1} onStatus={changeStatus} onSave={saveClient} onDelete={deleteClient} />)}
+            {clients.map((client, index) => <ClientCard key={client.id} client={client} number={index + 1} onStatus={changeStatus} onSave={saveClient} onDelete={deleteClient} deleting={deletingClientId === client.id} />)}
             {folder && !clients.length && <p className="panel p-5 text-sm text-zinc-600">No clients in {status}. Saved clients stay in MongoDB under their current menu: {STATUSES.filter((item) => counts[item] > 0).map((item) => `${item} (${counts[item]})`).join(", ") || "none yet"}.</p>}
           </section>
           {folder && <FolderNote key={`${folder.id}-${noteEditorKey}`} initial={folder.note} onChange={(note, dirty) => { noteState.current = { note, dirty }; }} onSave={saveFolderNote} />}

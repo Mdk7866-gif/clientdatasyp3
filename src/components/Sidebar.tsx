@@ -13,6 +13,7 @@ export default function Sidebar({
   onCreate,
   onRename,
   onDelete,
+  deletingFolderId,
 }: {
   folders: FolderRecord[];
   activeId: string;
@@ -22,6 +23,7 @@ export default function Sidebar({
   onCreate: (name: string) => Promise<void>;
   onRename: (id: string, name: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+  deletingFolderId: string;
 }) {
   const [name, setName] = useState("");
   const [editingId, setEditingId] = useState("");
@@ -69,9 +71,12 @@ export default function Sidebar({
                   <button onClick={() => { onSelect(folder.id); onClose(); }} aria-current={activeId === folder.id ? "page" : undefined}
                     className="min-h-11 flex-1 rounded-lg px-2 text-left font-medium">{folder.name}</button>
                   <button aria-label={`Rename ${folder.name}`} onClick={() => { setEditingId(folder.id); setEditName(folder.name); }} className="grid h-11 w-11 place-items-center rounded-lg hover:bg-white"><Icon name="edit" /></button>
-                  <button aria-label={`Delete ${folder.name}`} onClick={async () => {
+                  <button aria-label={deletingFolderId === folder.id ? `Deleting ${folder.name}` : `Delete ${folder.name}`} disabled={Boolean(deletingFolderId)} onClick={async () => {
                     try { await onDelete(folder.id); } catch (caught) { setError(caught instanceof Error ? caught.message : "Could not delete folder."); }
-                  }} className="grid h-11 w-11 place-items-center rounded-lg text-rose-700 hover:bg-white"><Icon name="delete" /></button>
+                  }} className="grid h-11 w-11 place-items-center rounded-lg text-rose-700 hover:bg-white disabled:opacity-60">
+                    {deletingFolderId === folder.id ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-rose-700 border-r-transparent" /> : <Icon name="delete" />}
+                  </button>
+                  {deletingFolderId === folder.id && <span className="sr-only" role="status">Deleting folder and its clients…</span>}
                 </div>
               )}
             </div>
