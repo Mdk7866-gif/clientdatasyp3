@@ -1,11 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Navbar from "./Navbar";
 import Sidebar from "./Sidebar";
 import ClientCard from "./ClientCard";
 import type { ClientRecord, ClientStatus, FolderRecord } from "@/lib/types";
+
+function FolderNote({ initial, onChange, onSave }: { initial: string; onChange: (note: string, dirty: boolean) => void; onSave: () => Promise<void> }) {
+  const [note, setNote] = useState(initial);
+  return (
+    <section className="panel grid gap-3 p-4">
+      <label htmlFor="folder-note" className="font-semibold">Folder note</label>
+      <p className="text-sm text-zinc-600">Research context, excluded businesses, and late-target notes for this folder. New extractions append here.</p>
+      <textarea id="folder-note" value={note} onChange={(event) => { setNote(event.target.value); onChange(event.target.value, event.target.value !== initial); }} rows={8} className="rounded-xl border border-zinc-300 p-3" />
+      <button onClick={onSave} className="h-11 rounded-xl bg-zinc-900 px-4 text-sm font-semibold text-white">Save folder note</button>
+    </section>
+  );
+}
 
 async function read<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
@@ -22,6 +34,8 @@ export default function Workspace({ initialFolders }: { initialFolders: FolderRe
   const [clients, setClients] = useState<ClientRecord[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [markdown, setMarkdown] = useState("");
+  const noteState = useRef({ note: initialFolders[0]?.note ?? "", dirty: false });
+  const [noteEditorKey, setNoteEditorKey] = useState(0);
   const [progress, setProgress] = useState(0);
   const [progressText, setProgressText] = useState("");
   const [extracting, setExtracting] = useState(false);
@@ -34,35 +48,74 @@ export default function Workspace({ initialFolders }: { initialFolders: FolderRe
       .catch((caught) => setError(caught.message));
   }, [folderId, status]);
 
+  function selectFolder(id: string) {
+    const next = folders.find((folder) => folder.id === id);
+    noteState.current = { note: next?.note ?? "", dirty: false };
+    setNoteEditorKey((value) => value + 1);
+    setFolderId(id);
+    setStatus("call");
+  }
+
   async function createFolder(name: string) {
     const folder = await read<FolderRecord>("/api/folders", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }),
     });
-    setFolders((current) => [...current, folder].sort((a, b) => a.name.localeCompare(b.name)));
-    setFolderId(folder.id);
-    setStatus("call");
+    setFolders((current) => [folder, ...current]);
+    selectFolder(folder.id);
+  }
+
+  async function renameFolder(id: string, name: string) {
+    const folder = await read<FolderRecord>(`/api/folders/${id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }),
+    });
+    setFolders((current) => current.map((item) => item.id === id ? folder : item));
+  }
+
+  async function deleteFolder(id: string) {
+    const folder = folders.find((item) => item.id === id);
+    if (!window.confirm(`Delete “${folder?.name ?? "this folder"}” and all of its clients?`)) return;
+    await read(`/api/folders/${id}`, { method: "DELETE" });
+    const remaining = folders.filter((item) => item.id !== id);
+    setFolders(remaining);
+    if (folderId === id) selectFolder(remaining[0]?.id ?? "");
+  }
+
+  async function saveFolderNote() {
+    if (!folderId) return;
+    const folder = await read<FolderRecord>(`/api/folders/${folderId}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note: noteState.current.note }),
+    });
+    setFolders((current) => current.map((item) => item.id === folder.id ? folder : item));
+    noteState.current = { note: folder.note, dirty: false };
+    setNoteEditorKey((value) => value + 1);
   }
 
   async function extract() {
     if (!folderId) return;
+    if (noteState.current.dirty) {
+      setError("Save the folder note before extracting, so new research notes are appended to the saved note.");
+      return;
+    }
     setExtracting(true);
     setError("");
-    setProgress(20);
+    setProgress(15);
     setProgressText("Reading pasted research…");
     try {
-      setProgress(45);
+      setProgress(40);
       setProgressText("Extracting structured clients with OpenAI…");
-      const result = await read<{ inserted: number; skipped: number }>("/api/extract", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ folderId, markdown }),
+      const result = await read<{ inserted: number; skipped: number; folderNote: string }>("/api/extract", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ folderId, markdown }),
       });
-      setProgress(80);
-      setProgressText("Saving new clients to MongoDB…");
+      setProgress(75);
+      setProgressText("Saving clients and appending the folder note…");
+      setFolders((current) => current.map((folder) => folder.id === folderId ? { ...folder, note: result.folderNote } : folder));
+      noteState.current = { note: result.folderNote, dirty: false };
+      setNoteEditorKey((value) => value + 1);
       setStatus("call");
       setClients(await read(`/api/clients?folderId=${folderId}&status=call`));
       setMarkdown("");
       setProgress(100);
-      setProgressText(`Saved ${result.inserted} client${result.inserted === 1 ? "" : "s"}. Skipped ${result.skipped} duplicate${result.skipped === 1 ? "" : "s"}.`);
+      setProgressText(`Saved ${result.inserted} client${result.inserted === 1 ? "" : "s"}. Skipped ${result.skipped} duplicate${result.skipped === 1 ? "" : "s"}. Folder note updated.`);
     } catch (caught) {
       setProgress(0);
       setProgressText("");
@@ -79,45 +132,55 @@ export default function Workspace({ initialFolders }: { initialFolders: FolderRe
     setClients((current) => current.filter((client) => client.id !== id));
   }
 
-  async function saveNotes(id: string, clientNote: string, myNote: string) {
-    await read(`/api/clients/${id}`, {
-      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clientNote, myNote }),
+  async function saveClient(next: ClientRecord) {
+    const saved = await read<ClientRecord>(`/api/clients/${next.id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(next),
     });
+    setClients((current) => current.map((client) => client.id === saved.id ? saved : client));
+  }
+
+  async function deleteClient(id: string) {
+    const client = clients.find((item) => item.id === id);
+    if (!window.confirm(`Delete “${client?.businessName ?? "this client"}”?`)) return;
+    await read(`/api/clients/${id}`, { method: "DELETE" });
+    setClients((current) => current.filter((item) => item.id !== id));
   }
 
   const folder = folders.find((item) => item.id === folderId);
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[288px_1fr]">
-      <Sidebar folders={folders} activeId={folderId} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onSelect={setFolderId} onCreate={createFolder} />
+      <Sidebar folders={folders} activeId={folderId} open={sidebarOpen} onClose={() => setSidebarOpen(false)}
+        onSelect={selectFolder} onCreate={createFolder} onRename={renameFolder} onDelete={deleteFolder} />
       <div className="min-w-0">
         <Navbar active={status} onChange={setStatus} onLogout={async () => { await fetch("/api/auth", { method: "DELETE" }); router.refresh(); }} />
         <main className="mx-auto grid w-full max-w-5xl gap-4 px-3 py-4 sm:px-5">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <button onClick={() => setSidebarOpen(true)} className="mb-2 h-10 rounded-lg bg-white px-3 text-sm font-semibold ring-1 ring-zinc-300 lg:hidden">Folders</button>
-              <h2 className="text-xl font-semibold">{folder?.name ?? "Create a folder"}</h2>
-              <p className="text-sm text-zinc-600">{clients.length} in {status}</p>
-            </div>
+          <div>
+            <button onClick={() => setSidebarOpen(true)} className="mb-2 h-10 rounded-lg bg-white px-3 text-sm font-semibold ring-1 ring-zinc-300 lg:hidden">Folders</button>
+            <h2 className="text-xl font-semibold">{folder?.name ?? "Create a folder"}</h2>
+            <p className="text-sm text-zinc-600">{clients.length} in {status}</p>
           </div>
           {folder && (
-            <section className="panel grid gap-3 p-4">
-              <label htmlFor="research" className="font-semibold">Paste the .md file of client data</label>
-              <textarea id="research" value={markdown} onChange={(event) => setMarkdown(event.target.value)} rows={8}
-                placeholder="Paste scattered prospect research here." className="rounded-xl border border-zinc-300 p-3" />
-              <button onClick={extract} disabled={extracting || markdown.trim().length < 20}
-                className="h-12 rounded-xl bg-teal-800 font-semibold text-white">Extract clients</button>
-              {(extracting || progressText) && (
-                <div aria-live="polite">
-                  <div className="h-2 overflow-hidden rounded-full bg-zinc-200"><div className="h-full bg-teal-700 transition-all" style={{ width: `${progress}%` }} /></div>
-                  <p className="mt-2 text-sm">{progressText}</p>
-                </div>
-              )}
-            </section>
+            <>
+              <section className="panel grid gap-3 p-4">
+                <label htmlFor="research" className="font-semibold">Paste the .md file of client data</label>
+                <textarea id="research" value={markdown} onChange={(event) => setMarkdown(event.target.value)} rows={8}
+                  placeholder="Paste scattered prospect research here." className="rounded-xl border border-zinc-300 p-3" />
+                <button onClick={extract} disabled={extracting || markdown.trim().length < 20}
+                  className="h-12 rounded-xl bg-teal-800 font-semibold text-white">Extract clients</button>
+                {(extracting || progressText) && (
+                  <div aria-live="polite">
+                    <div className="h-2 overflow-hidden rounded-full bg-zinc-200"><div className="h-full bg-teal-700 transition-all" style={{ width: `${progress}%` }} /></div>
+                    <p className="mt-2 text-sm">{progressText}</p>
+                  </div>
+                )}
+              </section>
+              <FolderNote key={`${folder.id}-${noteEditorKey}`} initial={folder.note} onChange={(note, dirty) => { noteState.current = { note, dirty }; }} onSave={saveFolderNote} />
+            </>
           )}
           {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
           <section className="grid gap-4">
-            {clients.map((client) => <ClientCard key={client.id} client={client} onStatus={changeStatus} onNotes={saveNotes} />)}
+            {clients.map((client) => <ClientCard key={client.id} client={client} onStatus={changeStatus} onSave={saveClient} onDelete={deleteClient} />)}
             {folder && !clients.length && <p className="panel p-5 text-sm text-zinc-600">No clients in this menu yet.</p>}
           </section>
         </main>

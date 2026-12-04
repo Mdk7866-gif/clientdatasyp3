@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
-import { extractClients } from "@/lib/openai";
-import { existingNames, insertClients, normalizeName } from "@/lib/repositories";
+import { extractResearch } from "@/lib/openai";
+import { appendFolderNote, existingNames, insertClients, normalizeName } from "@/lib/repositories";
 
 export async function POST(request: Request) {
   try {
@@ -16,17 +16,19 @@ export async function POST(request: Request) {
     }
     const saved = await existingNames(folderId);
     const savedKeys = new Set(saved.map(normalizeName));
-    const extracted = await extractClients(source, saved);
-    const unique = new Map<string, (typeof extracted)[number]>();
-    for (const client of extracted) {
+    const extracted = await extractResearch(source, saved);
+    const unique = new Map<string, (typeof extracted.clients)[number]>();
+    for (const client of extracted.clients) {
       const key = normalizeName(client.businessName);
       if (key && !savedKeys.has(key) && !unique.has(key)) unique.set(key, client);
     }
     const result = await insertClients(folderId, [...unique.values()]);
+    const folderNote = await appendFolderNote(folderId, extracted.folderNote);
     return NextResponse.json({
-      extracted: extracted.length,
+      extracted: extracted.clients.length,
       inserted: result.inserted,
-      skipped: extracted.length - result.inserted,
+      skipped: extracted.clients.length - result.inserted,
+      folderNote,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Extraction failed.";

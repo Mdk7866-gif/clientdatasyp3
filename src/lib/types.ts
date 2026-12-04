@@ -39,6 +39,7 @@ export type ClientRecord = {
 export type FolderRecord = {
   id: string;
   name: string;
+  note: string;
   createdAt: string;
   updatedAt: string;
 };

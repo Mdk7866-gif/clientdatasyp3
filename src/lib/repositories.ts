@@ -6,6 +6,7 @@ import type { ClientRecord, ClientStatus, FolderRecord, Listing, SocialProfile }
 type FolderDoc = {
   name: string;
   normalizedName: string;
+  note?: string;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -21,10 +22,15 @@ function id(value: string): ObjectId {
   return new ObjectId(value);
 }
 
+function duplicate(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === 11000;
+}
+
 function folder(doc: WithId<FolderDoc>): FolderRecord {
   return {
     id: doc._id.toHexString(),
     name: doc.name,
+    note: doc.note ?? "",
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
   };
@@ -39,15 +45,15 @@ function client(doc: WithId<ClientDoc>): ClientRecord {
     category: doc.category,
     address: doc.address,
     googleMapsUrl: doc.googleMapsUrl,
-    listings: doc.listings,
-    phones: doc.phones,
-    emails: doc.emails,
-    socialProfiles: doc.socialProfiles,
-    listingSignals: doc.listingSignals,
+    listings: doc.listings ?? [],
+    phones: doc.phones ?? [],
+    emails: doc.emails ?? [],
+    socialProfiles: doc.socialProfiles ?? [],
+    listingSignals: doc.listingSignals ?? [],
     website: doc.website,
     whyApproach: doc.whyApproach,
-    clientNote: doc.clientNote,
-    myNote: doc.myNote,
+    clientNote: doc.clientNote ?? "",
+    myNote: doc.myNote ?? "",
     status: doc.status,
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
@@ -56,6 +62,12 @@ function client(doc: WithId<ClientDoc>): ClientRecord {
 
 export function normalizeName(value: string): string {
   return value.normalize("NFKC").toLocaleLowerCase().replace(/[^a-z0-9]+/gi, " ").trim();
+}
+
+function cleanName(name: string): string {
+  const clean = name.trim().replace(/\s+/g, " ");
+  if (!clean || clean.length > 120) throw new Error("Enter a name up to 120 characters.");
+  return clean;
 }
 
 async function collections() {
@@ -72,28 +84,60 @@ async function collections() {
 
 export async function listFolders(): Promise<FolderRecord[]> {
   const { folders } = await collections();
-  return (await folders.find().sort({ name: 1 }).toArray()).map(folder);
+  return (await folders.find().sort({ createdAt: -1 }).toArray()).map(folder);
 }
 
 export async function createFolder(name: string): Promise<FolderRecord> {
-  const clean = name.trim().replace(/\s+/g, " ");
-  if (!clean || clean.length > 80) throw new Error("Enter a folder name up to 80 characters.");
+  const clean = cleanName(name);
   const { folders } = await collections();
   const now = new Date();
   try {
     const result = await folders.insertOne({
-      name: clean,
-      normalizedName: normalizeName(clean),
-      createdAt: now,
-      updatedAt: now,
+      name: clean, normalizedName: normalizeName(clean), note: "", createdAt: now, updatedAt: now,
     });
-    return { id: result.insertedId.toHexString(), name: clean, createdAt: now.toISOString(), updatedAt: now.toISOString() };
+    return { id: result.insertedId.toHexString(), name: clean, note: "", createdAt: now.toISOString(), updatedAt: now.toISOString() };
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === 11000) {
-      throw new Error("A folder with that name already exists.");
-    }
+    if (duplicate(error)) throw new Error("A folder with that name already exists.");
     throw error;
   }
+}
+
+export async function updateFolder(folderId: string, changes: { name?: string; note?: string }): Promise<FolderRecord> {
+  const { folders } = await collections();
+  const update: Partial<FolderDoc> = { updatedAt: new Date() };
+  if (typeof changes.name === "string") {
+    update.name = cleanName(changes.name);
+    update.normalizedName = normalizeName(update.name);
+  }
+  if (typeof changes.note === "string") update.note = changes.note.slice(0, 100000);
+  try {
+    const result = await folders.findOneAndUpdate({ _id: id(folderId) }, { $set: update }, { returnDocument: "after" });
+    if (!result) throw new Error("Folder not found.");
+    return folder(result);
+  } catch (error) {
+    if (duplicate(error)) throw new Error("A folder with that name already exists.");
+    throw error;
+  }
+}
+
+export async function appendFolderNote(folderId: string, addition: string): Promise<string> {
+  const nextAddition = addition.trim();
+  const { folders } = await collections();
+  const current = await folders.findOne({ _id: id(folderId) });
+  if (!current) throw new Error("Folder not found.");
+  const existing = current.note?.trim() ?? "";
+  if (!nextAddition || existing.includes(nextAddition)) return existing;
+  const note = `${existing ? `${existing}\n\n---\n\n` : ""}${nextAddition}`.slice(0, 100000);
+  await folders.updateOne({ _id: current._id }, { $set: { note, updatedAt: new Date() } });
+  return note;
+}
+
+export async function deleteFolder(folderId: string): Promise<void> {
+  const { folders, clients } = await collections();
+  const folderIdValue = id(folderId);
+  await clients.deleteMany({ folderId: folderIdValue });
+  const result = await folders.deleteOne({ _id: folderIdValue });
+  if (!result.deletedCount) throw new Error("Folder not found.");
 }
 
 export async function listClients(folderId: string, status?: ClientStatus): Promise<ClientRecord[]> {
@@ -137,18 +181,58 @@ export async function insertClients(folderId: string, records: NewClient[]) {
     updatedAt: now,
   }));
   if (!documents.length) return { inserted: 0 };
-  const result = await clients.insertMany(documents, { ordered: false });
-  return { inserted: result.insertedCount };
+  try {
+    const result = await clients.insertMany(documents, { ordered: false });
+    return { inserted: result.insertedCount };
+  } catch (error) {
+    if (!duplicate(error)) throw error;
+    const result = typeof error === "object" && error && "result" in error ? error.result : undefined;
+    const inserted = result && typeof result === "object" && "insertedCount" in result
+      ? Number(result.insertedCount) : 0;
+    return { inserted };
+  }
 }
 
-export async function updateClient(
-  clientId: string,
-  changes: Partial<Pick<ClientRecord, "status" | "clientNote" | "myNote">>,
-): Promise<void> {
+function lines(values: string[] | undefined, limit: number): string[] {
+  return [...new Set((values ?? []).map((value) => value.trim()).filter(Boolean))].slice(0, limit);
+}
+
+export async function updateClient(clientId: string, changes: Partial<ClientRecord>): Promise<ClientRecord> {
   const { clients } = await collections();
-  const result = await clients.updateOne(
-    { _id: id(clientId) },
-    { $set: { ...changes, updatedAt: new Date() } },
-  );
-  if (!result.matchedCount) throw new Error("Client not found.");
+  const update: Partial<ClientDoc> = { updatedAt: new Date() };
+  if (typeof changes.businessName === "string") {
+    update.businessName = cleanName(changes.businessName);
+    update.normalizedName = normalizeName(update.businessName);
+  }
+  for (const key of ["category", "address", "googleMapsUrl", "website", "whyApproach", "clientNote", "myNote"] as const) {
+    if (typeof changes[key] === "string") update[key] = changes[key].slice(0, 10000);
+  }
+  if (changes.status) update.status = changes.status;
+  if (changes.phones) update.phones = lines(changes.phones, 30);
+  if (changes.emails) update.emails = lines(changes.emails, 30);
+  if (changes.listingSignals) update.listingSignals = lines(changes.listingSignals, 40);
+  if (changes.listings) {
+    update.listings = changes.listings.slice(0, 40).map((item) => ({
+      name: item.name.trim(), url: item.url.trim(), details: item.details.trim(),
+    })).filter((item) => item.name || item.url);
+  }
+  if (changes.socialProfiles) {
+    update.socialProfiles = changes.socialProfiles.slice(0, 40).map((item) => ({
+      platform: item.platform.trim(), url: item.url.trim(), followers: item.followers.trim(), activity: item.activity.trim(),
+    })).filter((item) => item.platform || item.url);
+  }
+  try {
+    const result = await clients.findOneAndUpdate({ _id: id(clientId) }, { $set: update }, { returnDocument: "after" });
+    if (!result) throw new Error("Client not found.");
+    return client(result);
+  } catch (error) {
+    if (duplicate(error)) throw new Error("A client with that business name already exists in this folder.");
+    throw error;
+  }
+}
+
+export async function deleteClient(clientId: string): Promise<void> {
+  const { clients } = await collections();
+  const result = await clients.deleteOne({ _id: id(clientId) });
+  if (!result.deletedCount) throw new Error("Client not found.");
 }

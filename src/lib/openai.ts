@@ -55,16 +55,17 @@ const schema = {
         ],
       },
     },
+    folderNote: { type: "string" },
   },
-  required: ["clients"],
+  required: ["clients", "folderNote"],
 } as const;
 
 function clean(value: unknown): string {
-  return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+  return typeof value === "string" ? value.replace(/[ \t]+/g, " ").trim() : "";
 }
 
-export async function extractClients(markdown: string, existingNames: string[]): Promise<NewClient[]> {
-  const response = await fetch("https://api.openai.com/v1/chat/completions", {
+export async function extractResearch(markdown: string, existingNames: string[]) {
+  const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${env.openAiKey()}`,
@@ -72,31 +73,38 @@ export async function extractClients(markdown: string, existingNames: string[]):
     },
     body: JSON.stringify({
       model: "gpt-6-luna",
-      temperature: 0,
-      messages: [
+      reasoning: { effort: "low" },
+      max_output_tokens: 32000,
+      input: [
         {
           role: "system",
-          content: `Extract every distinct business prospect from the supplied Markdown. The source may be scattered. Return only facts present in the source; use an empty string or empty array when a field is absent. Never invent URLs, phone numbers, emails, followers, ratings, or business details. Preserve useful source wording in details, listingSignals, and whyApproach. Include every listing and social profile that has evidence. Existing business names already saved in this folder are: ${existingNames.join(" | ") || "(none)"}. Omit exact or obvious normalized-name duplicates of those businesses.`,
+          content: "Extract structured prospect data from scattered Markdown. Use only facts present in the source. Never invent URLs, contacts, followers, ratings, addresses, or business details. Leave unknown fields empty.",
         },
-        { role: "user", content: markdown },
+        {
+          role: "user",
+          content: `Split this research into client cards and one folder note.\n\nClient cards are distinct operating businesses presented as prospects to contact. For each card preserve category, address, Google Maps link, every third-party listing, every phone and email, every social profile with its shown follower count and activity evidence, listing signals with their source wording, the dedicated website, and the reason to approach.\n\nDo not create cards for businesses explicitly excluded, deferred, or marked only as verification warnings. Put those, plus research date, location, screening limits, late-target businesses, and any other important non-card information, into folderNote as readable Markdown. Preserve names and clickable links. If there is no such information, return an empty folderNote.\n\nAlready saved in this folder: ${existingNames.join(" | ") || "(none)"}. Omit those businesses from clients.\n\n${markdown}`,
+        },
       ],
-      response_format: {
-        type: "json_schema",
-        json_schema: { name: "client_extraction", strict: true, schema },
+      text: {
+        format: { type: "json_schema", name: "client_extraction", strict: true, schema },
       },
     }),
-    signal: AbortSignal.timeout(120000),
+    signal: AbortSignal.timeout(180000),
   });
 
   const payload = await response.json() as {
     error?: { message?: string };
-    choices?: Array<{ message?: { content?: string } }>;
+    status?: string;
+    incomplete_details?: { reason?: string };
+    output_text?: string;
   };
   if (!response.ok) throw new Error(payload.error?.message || "OpenAI extraction failed.");
-  const content = payload.choices?.[0]?.message?.content;
-  if (!content) throw new Error("OpenAI returned no extraction.");
-  const parsed = JSON.parse(content) as { clients?: NewClient[] };
-  return (parsed.clients ?? [])
+  if (payload.status === "incomplete") {
+    throw new Error("Extraction ran out of output space. Split the file into smaller parts and try again.");
+  }
+  if (!payload.output_text) throw new Error("OpenAI returned no extraction.");
+  const parsed = JSON.parse(payload.output_text) as { clients?: NewClient[]; folderNote?: string };
+  const clients = (parsed.clients ?? [])
     .map((item) => ({
       businessName: clean(item.businessName),
       category: clean(item.category),
@@ -116,4 +124,5 @@ export async function extractClients(markdown: string, existingNames: string[]):
       whyApproach: clean(item.whyApproach),
     }))
     .filter((item) => item.businessName);
+  return { clients, folderNote: typeof parsed.folderNote === "string" ? parsed.folderNote.trim() : "" };
 }
