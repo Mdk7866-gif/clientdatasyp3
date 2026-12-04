@@ -195,8 +195,7 @@ function WorkspaceContent({ initialFolders }: { initialFolders: FolderRecord[] }
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[288px_1fr]">
       <Sidebar folders={folders} activeId={folderId} open={sidebarOpen} onClose={() => setSidebarOpen(false)}
-        onSelect={selectFolder} onCreate={createFolder} onRename={renameFolder} onDelete={deleteFolder}
-        onLogout={async () => { await fetch("/api/auth", { method: "DELETE" }); router.refresh(); }} />
+        onSelect={selectFolder} onCreate={createFolder} onRename={renameFolder} onDelete={deleteFolder} />
       <div className="min-w-0">
         <Navbar active={status} counts={counts} onChange={setStatus} onOpenFolders={() => setSidebarOpen(true)} />
         <main className="mx-auto grid w-full max-w-5xl gap-4 px-3 py-4 sm:px-5">

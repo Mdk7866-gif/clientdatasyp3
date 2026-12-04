@@ -11,7 +11,7 @@ Research files may contain business category, business name, address, Google Map
 ## What is implemented
 
 - Password-protected single-user workspace using `WEBSITE_PASSWORD`.
-- Mobile-first navbar and sidebar. The navbar filters clients by `call`, `success`, `working`, `pending`, and `fail`, each with its own color and icon. Cards in the open menu are numbered. On mobile, the navbar has a Folders button instead of Logout; Logout is at the bottom of the sidebar.
+- Mobile-first navbar and sidebar. The navbar filters clients by `call`, `success`, `working`, `pending`, and `fail`, each with its own color and icon. Cards in the open menu are numbered. On mobile, the navbar has a Folders button. There is no logout button. The sidebar bottom has only a folder-name field and + Create.
 - Edit and delete actions use icons. Confirmations and action alerts use a bottom sheet that slides up, not the browser dialog.
 - Status buttons show a moving state until MongoDB confirms the change. The folder note is at the bottom of the folder page.
 - Sidebar folders such as city or batch folders. Newest folders appear first. `+ Create` stays at the bottom of the sidebar, and selecting a folder loads it in the main area. Folder names can be edited, and deleting a folder deletes its clients.

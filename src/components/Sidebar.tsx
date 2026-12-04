@@ -13,7 +13,6 @@ export default function Sidebar({
   onCreate,
   onRename,
   onDelete,
-  onLogout,
 }: {
   folders: FolderRecord[];
   activeId: string;
@@ -23,9 +22,7 @@ export default function Sidebar({
   onCreate: (name: string) => Promise<void>;
   onRename: (id: string, name: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
-  onLogout: () => void;
 }) {
-  const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [editingId, setEditingId] = useState("");
   const [editName, setEditName] = useState("");
@@ -37,7 +34,6 @@ export default function Sidebar({
     try {
       await onCreate(name);
       setName("");
-      setCreating(false);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not create folder.");
     }
@@ -82,19 +78,13 @@ export default function Sidebar({
           ))}
           {!folders.length && <p className="text-sm text-zinc-500">No folders yet.</p>}
         </nav>
-        <div className="mt-3 border-t border-zinc-200 pt-3">
-          {creating && (
-            <form onSubmit={submit} className="mb-3 grid gap-2">
-              <label htmlFor="folder-name" className="text-sm font-medium">Folder name</label>
-              <input id="folder-name" value={name} onChange={(event) => setName(event.target.value)} required maxLength={120}
-                placeholder="Example: Surat" className="h-11 rounded-lg border border-zinc-300 px-3" />
-              <button className="h-11 rounded-lg bg-zinc-900 text-sm font-semibold text-white">Save folder</button>
-            </form>
-          )}
-          {error && <p className="mb-2 text-sm text-red-700">{error}</p>}
-          <button onClick={() => setCreating((value) => !value)} className="h-11 w-full rounded-lg bg-teal-800 text-sm font-semibold text-white">+ Create</button>
-          <button onClick={onLogout} className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold ring-1 ring-zinc-300"><Icon name="logout" /> Logout</button>
-        </div>
+        <form onSubmit={submit} className="mt-3 grid gap-2 border-t border-zinc-200 pt-3">
+          <label htmlFor="folder-name" className="sr-only">Folder name</label>
+          <input id="folder-name" value={name} onChange={(event) => setName(event.target.value)} required maxLength={120}
+            placeholder="Folder name" className="h-11 rounded-lg border border-zinc-300 px-3" />
+          {error && <p className="text-sm text-red-700">{error}</p>}
+          <button className="h-11 rounded-lg bg-teal-800 text-sm font-semibold text-white">+ Create</button>
+        </form>
       </aside>
     </>
   );
