@@ -10,7 +10,7 @@ Repository: https://github.com/Mdk7866-gif/clientdatasyp3
 
 ## Handoff rule
 
-After every meaningful website change, update this README, then commit and push the task to the connected GitHub repository without asking again. Do not commit `.env`, secrets, or generated dependencies. Keep this file specific to the actual code and remove stale notes. A new agent should be able to continue from this file without another explanation. The newest explicit user instruction overrides an older note here.
+After every meaningful website change, update this README, then commit and push the task to the connected GitHub repository without asking again. Do not use the no-mistakes pipeline. Do not commit `.env`, secrets, or generated dependencies. Keep this file specific to the actual code and remove stale notes. A new agent should be able to continue from this file without another explanation. The newest explicit user instruction overrides an older note here.
 
 ## Business context
 
