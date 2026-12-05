@@ -1,4 +1,4 @@
-export const STATUSES = ["call", "pending", "working", "success", "fail"] as const;
+export const STATUSES = ["call", "pending", "thinking", "working", "success", "fail"] as const;
 export type ClientStatus = (typeof STATUSES)[number];
 
 export type SocialProfile = {

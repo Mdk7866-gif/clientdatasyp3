@@ -4,7 +4,7 @@ import type { ClientStatus } from "@/lib/types";
 import { Icon } from "./icons";
 import { STATUS_STYLE } from "./status-style";
 
-const items: ClientStatus[] = ["call", "success", "working", "pending", "fail"];
+const items: ClientStatus[] = ["call", "success", "working", "thinking", "pending", "fail"];
 
 export default function Navbar({
   active,

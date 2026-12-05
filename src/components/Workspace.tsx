@@ -9,7 +9,7 @@ import DialogProvider, { useDialog } from "./DialogProvider";
 import FolderNote from "./FolderNote";
 import { STATUSES, type ClientRecord, type ClientStatus, type FolderRecord } from "@/lib/types";
 
-const emptyCounts: Record<ClientStatus, number> = { call: 0, pending: 0, working: 0, success: 0, fail: 0 };
+const emptyCounts: Record<ClientStatus, number> = { call: 0, pending: 0, thinking: 0, working: 0, success: 0, fail: 0 };
 
 function statusFromUrl(value: string | null): ClientStatus {
   return STATUSES.includes(value as ClientStatus) ? value as ClientStatus : "call";

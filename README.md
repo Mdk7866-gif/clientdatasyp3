@@ -10,7 +10,7 @@ Repository: https://github.com/Mdk7866-gif/clientdatasyp3
 
 ## Handoff rule
 
-After every meaningful website change, update this README, then commit and push the task to the connected GitHub repository without asking again. Do not commit `.env`, secrets, or generated dependencies. Keep this file specific to the actual code and remove stale notes. A new agent should be able to continue from this file without another explanation. The newest explicit user instruction overrides an older note here.
+After every meaningful website change, update this README, then commit and push the task to the connected GitHub repository without asking again. Do not use the no-mistakes pipeline. Do not commit `.env`, secrets, or generated dependencies. Keep this file specific to the actual code and remove stale notes. A new agent should be able to continue from this file without another explanation. The newest explicit user instruction overrides an older note here.
 
 ## Business context
 
@@ -23,7 +23,7 @@ A research file may contain category, business name, address, Google Maps link, 
 - Password login using `WEBSITE_PASSWORD`. There is no logout button anywhere.
 - Mobile-first workspace. On a phone, the navbar has a **Folders** button that opens the sidebar.
 - Sidebar folders, such as city or batch folders, are listed newest first. The bottom of the sidebar has only a folder-name field and **+ Create**. Folder rows have edit and delete icons. Deleting a folder deletes its clients.
-- Navbar menus: Call, Success, Working, Pending, and Fail. Each has its own color, icon, and saved count.
+- Navbar menus: Call, Success, Working, Thinking, Pending, and Fail. Each has its own color, icon, and saved count. **Thinking** means the client has been called and asked for time to decide whether to make a website; **Pending** means the client should be called later.
 - Selected folder and status are stored in the URL (`/?folder=...&status=...`), so a refresh reopens the same menu. Data lives in MongoDB, not only in browser memory.
 - Main area: paste Markdown, then **Extract clients**. A progress bar shows reading, OpenAI extraction, and saving. After completion, a bottom-sheet alert reports success with saved/skipped counts, or failure with its error reason.
 - Extracted prospects become numbered client cards in `call`. Excluded, deferred, late-target, and other non-card research is appended to that folder’s note. Append does not overwrite, and an identical note block is not added twice. Save unsaved note edits before extracting.
@@ -77,7 +77,7 @@ Database: `clientdatasyp3`
 - `phones`, `emails`, `listingSignals`: string arrays
 - `socialProfiles`: `{ platform, url, followers, activity }[]`
 - `whyApproach`, `clientNote`, `myNote`: string
-- `status`: `call | pending | working | success | fail`
+- `status`: `call | pending | thinking | working | success | fail`
 - `createdAt`, `updatedAt`: Date
 
 Indexes: unique `folders.normalizedName`; unique `clients.folderId + normalizedName`; `clients.folderId + status + updatedAt`.

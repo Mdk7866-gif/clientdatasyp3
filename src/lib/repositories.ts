@@ -146,7 +146,7 @@ export async function clientCounts(folderId: string): Promise<Record<ClientStatu
     { $match: { folderId: id(folderId) } },
     { $group: { _id: "$status", count: { $sum: 1 } } },
   ]).toArray();
-  const counts: Record<ClientStatus, number> = { call: 0, pending: 0, working: 0, success: 0, fail: 0 };
+  const counts: Record<ClientStatus, number> = { call: 0, pending: 0, thinking: 0, working: 0, success: 0, fail: 0 };
   for (const row of rows) if (row._id in counts) counts[row._id] = row.count;
   return counts;
 }
