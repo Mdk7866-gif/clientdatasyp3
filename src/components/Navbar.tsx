@@ -1,10 +1,8 @@
 "use client";
 
-import type { ClientStatus } from "@/lib/types";
+import { STATUSES, type ClientStatus } from "@/lib/types";
 import { Icon } from "./icons";
 import { STATUS_STYLE } from "./status-style";
-
-const items: ClientStatus[] = ["call", "success", "working", "thinking", "pending", "fail"];
 
 export default function Navbar({
   active,
@@ -29,7 +27,7 @@ export default function Navbar({
         </button>
       </div>
       <nav aria-label="Client status" className="flex gap-2 overflow-x-auto px-3 pb-3 sm:px-5">
-        {items.map((status) => {
+        {STATUSES.map((status) => {
           const style = STATUS_STYLE[status];
           return (
             <button key={status} aria-current={active === status ? "page" : undefined} onClick={() => onChange(status)}

@@ -158,6 +158,15 @@ export async function listClients(folderId: string, status?: ClientStatus): Prom
   return (await clients.find(query).sort({ updatedAt: -1 }).toArray()).map(client);
 }
 
+export async function getFolderReportData(folderId: string) {
+  const { folders, clients } = await collections();
+  const folderIdValue = id(folderId);
+  const selected = await folders.findOne({ _id: folderIdValue }, { projection: { name: 1 } });
+  if (!selected) return null;
+  const records = await clients.find({ folderId: folderIdValue }).sort({ updatedAt: -1, _id: 1 }).toArray();
+  return { name: selected.name, clients: records.map(client) };
+}
+
 export async function existingNames(folderId: string): Promise<string[]> {
   const { clients } = await collections();
   return (await clients.find({ folderId: id(folderId) }, { projection: { businessName: 1 } }).toArray())

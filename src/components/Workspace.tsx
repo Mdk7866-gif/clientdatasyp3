@@ -41,6 +41,7 @@ function WorkspaceContent({ initialFolders }: { initialFolders: FolderRecord[] }
   const [counts, setCounts] = useState(emptyCounts);
   const [dataVersion, setDataVersion] = useState(0);
   const [deletingFolderId, setDeletingFolderId] = useState("");
+  const [reportingFolderId, setReportingFolderId] = useState("");
   const [deletingClientId, setDeletingClientId] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [markdown, setMarkdown] = useState("");
@@ -113,6 +114,31 @@ function WorkspaceContent({ initialFolders }: { initialFolders: FolderRecord[] }
       await dialog.alert("Folder deletion failed", message);
     } finally {
       setDeletingFolderId("");
+    }
+  }
+
+  async function downloadReport(id: string) {
+    setReportingFolderId(id);
+    const fallback = "Could not download the folder report. Please try again.";
+    try {
+      const response = await fetch(`/api/folders/${id}/report`, { cache: "no-store" });
+      const contentType = response.headers.get("Content-Type") ?? "";
+      if (!response.ok || !contentType.startsWith("application/pdf")) {
+        const problem = contentType.startsWith("application/json") ? await response.json() : null;
+        throw new Error(problem?.error || fallback);
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = response.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1] ?? "syp3-client-report.pdf";
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    } catch (caught) {
+      await dialog.alert("Report download failed", caught instanceof Error ? caught.message : fallback);
+    } finally {
+      setReportingFolderId("");
     }
   }
 
@@ -208,13 +234,22 @@ function WorkspaceContent({ initialFolders }: { initialFolders: FolderRecord[] }
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[288px_1fr]">
       <Sidebar folders={folders} activeId={folderId} open={sidebarOpen} onClose={() => setSidebarOpen(false)}
-        onSelect={selectFolder} onCreate={createFolder} onRename={renameFolder} onDelete={deleteFolder} deletingFolderId={deletingFolderId} />
+        onSelect={selectFolder} onCreate={createFolder} onRename={renameFolder} onDelete={deleteFolder}
+        onReport={downloadReport} deletingFolderId={deletingFolderId} reportingFolderId={reportingFolderId} />
       <div className="min-w-0">
         <Navbar active={status} counts={counts} onChange={setStatus} onOpenFolders={() => setSidebarOpen(true)} />
         <main className="mx-auto grid w-full max-w-5xl gap-4 px-3 py-4 sm:px-5">
-          <div>
-            <h2 className="text-xl font-semibold">{folder?.name ?? "Create a folder"}</h2>
-            <p className="text-sm text-zinc-600">{clients.length} in {status}</p>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-xl font-semibold wrap-anywhere">{folder?.name ?? "Create a folder"}</h2>
+              <p className="text-sm text-zinc-600">{clients.length} in {status}</p>
+            </div>
+            {folder && <button type="button" onClick={() => downloadReport(folder.id)}
+              disabled={Boolean(reportingFolderId) || deletingFolderId === folder.id}
+              className="min-h-11 shrink-0 rounded-xl border border-teal-200 bg-white px-4 text-sm font-semibold text-teal-900 hover:bg-teal-50 disabled:opacity-60">
+              {reportingFolderId === folder.id ? "Preparing…" : "Report"}
+            </button>}
+            {reportingFolderId && <span className="sr-only" role="status">Preparing folder report…</span>}
           </div>
           {folder && (
               <section className="panel grid gap-3 p-4">
