@@ -45,6 +45,7 @@ function WorkspaceContent({ initialFolders }: { initialFolders: FolderRecord[] }
   const [deletingClientId, setDeletingClientId] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [markdown, setMarkdown] = useState("");
+  const [fillExisting, setFillExisting] = useState(false);
   const noteState = useRef({ note: initialFolders[0]?.note ?? "", dirty: false });
   const [noteEditorKey, setNoteEditorKey] = useState(0);
   const [progress, setProgress] = useState(0);
@@ -75,6 +76,7 @@ function WorkspaceContent({ initialFolders }: { initialFolders: FolderRecord[] }
     noteState.current = { note: next?.note ?? "", dirty: false };
     setNoteEditorKey((value) => value + 1);
     setFolderId(id);
+    setFillExisting(false);
     setStatus("call");
   }
 
@@ -165,8 +167,8 @@ function WorkspaceContent({ initialFolders }: { initialFolders: FolderRecord[] }
     try {
       setProgress(40);
       setProgressText("Extracting structured clients with OpenAI…");
-      const result = await read<{ inserted: number; skipped: number; folderNote: string }>("/api/extract", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ folderId, markdown }),
+      const result = await read<{ inserted: number; updated: number; skipped: number; folderNote: string }>("/api/extract", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ folderId, markdown, fillExisting }),
       });
       setProgress(75);
       setProgressText("Saving clients and appending the folder note…");
@@ -176,8 +178,9 @@ function WorkspaceContent({ initialFolders }: { initialFolders: FolderRecord[] }
       setStatus("call");
       setDataVersion((value) => value + 1);
       setMarkdown("");
+      setFillExisting(false);
       setProgress(100);
-      const summary = `Saved ${result.inserted} client${result.inserted === 1 ? "" : "s"}. Skipped ${result.skipped} duplicate${result.skipped === 1 ? "" : "s"}. Folder note updated.`;
+      const summary = `Added ${result.inserted} new. Filled missing details on ${result.updated}. Skipped ${result.skipped} duplicate or unchanged. Folder note saved.`;
       setProgressText(summary);
       await dialog.alert("Extraction successful", summary);
     } catch (caught) {
@@ -234,8 +237,7 @@ function WorkspaceContent({ initialFolders }: { initialFolders: FolderRecord[] }
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[288px_1fr]">
       <Sidebar folders={folders} activeId={folderId} open={sidebarOpen} onClose={() => setSidebarOpen(false)}
-        onSelect={selectFolder} onCreate={createFolder} onRename={renameFolder} onDelete={deleteFolder}
-        onReport={downloadReport} deletingFolderId={deletingFolderId} reportingFolderId={reportingFolderId} />
+        onSelect={selectFolder} onCreate={createFolder} onRename={renameFolder} onDelete={deleteFolder} deletingFolderId={deletingFolderId} />
       <div className="min-w-0">
         <Navbar active={status} counts={counts} onChange={setStatus} onOpenFolders={() => setSidebarOpen(true)} />
         <main className="mx-auto grid w-full max-w-5xl gap-4 px-3 py-4 sm:px-5">
@@ -256,6 +258,10 @@ function WorkspaceContent({ initialFolders }: { initialFolders: FolderRecord[] }
                 <label htmlFor="research" className="font-semibold">Paste the .md file of client data</label>
                 <textarea id="research" value={markdown} onChange={(event) => setMarkdown(event.target.value)} rows={8}
                   placeholder="Paste scattered prospect research here." className="rounded-xl border border-zinc-300 p-3" />
+                <label className="flex min-h-11 items-center gap-2 text-sm text-zinc-700">
+                  <input type="checkbox" checked={fillExisting} disabled={extracting} onChange={(event) => setFillExisting(event.target.checked)} className="h-4 w-4 shrink-0 accent-teal-800" />
+                  Fill missing details on existing clients (keeps statuses and notes)
+                </label>
                 <button onClick={extract} disabled={extracting || markdown.trim().length < 20}
                   className="h-12 rounded-xl bg-teal-800 font-semibold text-white">Extract clients</button>
                 {(extracting || progressText) && (

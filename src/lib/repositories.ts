@@ -1,6 +1,8 @@
 import "server-only";
 import { ObjectId, type WithId, type Document } from "mongodb";
 import { getDb } from "./mongodb";
+import { fillClientDetails } from "./import-merge";
+import { normalizeName } from "./normalize-name";
 import type { ClientRecord, ClientStatus, FolderRecord, Listing, SocialProfile } from "./types";
 
 type FolderDoc = {
@@ -58,10 +60,6 @@ function client(doc: WithId<ClientDoc>): ClientRecord {
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
   };
-}
-
-export function normalizeName(value: string): string {
-  return value.normalize("NFKC").toLocaleLowerCase().replace(/[^a-z0-9]+/gi, " ").trim();
 }
 
 function cleanName(name: string): string {
@@ -168,8 +166,10 @@ export async function getFolderReportData(folderId: string) {
 }
 
 export async function existingNames(folderId: string): Promise<string[]> {
-  const { clients } = await collections();
-  return (await clients.find({ folderId: id(folderId) }, { projection: { businessName: 1 } }).toArray())
+  const { clients, folders } = await collections();
+  const folderIdValue = id(folderId);
+  if (!await folders.findOne({ _id: folderIdValue }, { projection: { _id: 1 } })) throw new Error("Folder not found.");
+  return (await clients.find({ folderId: folderIdValue }, { projection: { businessName: 1 } }).toArray())
     .map((item) => item.businessName);
 }
 
@@ -211,6 +211,24 @@ export async function insertClients(folderId: string, records: NewClient[]) {
       ? Number(result.insertedCount) : 0;
     return { inserted };
   }
+}
+
+export async function fillSavedClientDetails(folderId: string, records: Map<string, NewClient>) {
+  if (!records.size) return 0;
+  const { clients } = await collections();
+  const existing = await clients.find({ folderId: id(folderId), normalizedName: { $in: [...records.keys()] } }).toArray();
+  const ops = existing.flatMap((doc) => {
+    const incoming = records.get(doc.normalizedName);
+    if (!incoming) return [];
+    const saved = client(doc);
+    const merged = fillClientDetails(saved, incoming);
+    if (!Object.entries(merged).some(([key, value]) => JSON.stringify(value) !== JSON.stringify(saved[key as keyof NewClient]))) return [];
+    return [{ updateOne: {
+      filter: { _id: doc._id, updatedAt: doc.updatedAt },
+      update: { $set: { ...merged, updatedAt: new Date() } },
+    } }];
+  });
+  return ops.length ? (await clients.bulkWrite(ops, { ordered: false })).modifiedCount : 0;
 }
 
 function lines(values: string[] | undefined, limit: number): string[] {
