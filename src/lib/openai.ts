@@ -73,7 +73,7 @@ export async function extractResearch(markdown: string, existingNames: string[])
     },
     body: JSON.stringify({
       model: "gpt-6-luna",
-      reasoning: { effort: "low" },
+      reasoning: { effort: "medium" },
       max_output_tokens: 32000,
       input: [
         {

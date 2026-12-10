@@ -36,7 +36,7 @@ A research file may contain category, business name, address, Google Maps link, 
 
 - Model: `gpt-6-luna`
 - API: `POST https://api.openai.com/v1/responses`
-- Reasoning effort: `low`
+- Reasoning effort: `medium` (set explicitly; also GPT-6 Luna's default)
 - Do not send `temperature`, `top_p`, or `logprobs`. While reasoning, GPT-6 Luna rejects every temperature except the default.
 - Structured output uses `text.format` with strict JSON schema. The schema returns `clients` and `folderNote`.
 - Read the answer from `output[].content[]` items whose type is `output_text`. The raw HTTP response does not include the SDK-only `output_text` field.
