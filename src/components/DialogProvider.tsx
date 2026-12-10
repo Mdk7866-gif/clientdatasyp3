@@ -39,9 +39,9 @@ export default function DialogProvider({ children }: { children: ReactNode }) {
       {request && (
         <div className="fixed inset-0 z-[80] flex items-end bg-black/40 sm:items-center sm:justify-center sm:p-4">
           <button aria-label="Dismiss" className="absolute inset-0" onClick={() => close(false)} />
-          <section role="dialog" aria-modal="true" aria-labelledby="dialog-title" className="sheet-rise relative w-full rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-md sm:rounded-2xl sm:p-6">
+          <section role="dialog" aria-modal="true" aria-labelledby="dialog-title" className="sheet-rise relative max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-md sm:rounded-2xl sm:p-6">
             <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-zinc-300 sm:hidden" />
-            <h2 id="dialog-title" className="text-lg font-semibold">{request.title}</h2>
+            <h2 id="dialog-title" className="text-base font-semibold">{request.title}</h2>
             <p className="mt-2 text-sm leading-6 text-zinc-600">{request.message}</p>
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               {request.cancelLabel !== undefined || request.confirmLabel !== "OK" ? (

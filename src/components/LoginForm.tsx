@@ -30,7 +30,7 @@ export default function LoginForm() {
     <main className="grid min-h-dvh place-items-center px-4">
       <form onSubmit={submit} className="panel w-full max-w-sm p-5">
         <p className="text-sm font-semibold text-teal-800">SYP3</p>
-        <h1 className="mt-1 text-2xl font-semibold">Client workspace</h1>
+        <h1 className="mt-1 text-lg font-semibold sm:text-xl">Client workspace</h1>
         <p className="mt-2 text-sm text-zinc-600">Enter the website password to continue.</p>
         <label className="mt-5 block text-sm font-medium" htmlFor="password">Password</label>
         <input id="password" type="password" autoComplete="current-password" value={password}

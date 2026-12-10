@@ -15,7 +15,7 @@ function LinkList({ label, href, text }: { label: string; href: string; text: st
   return <a className="font-medium text-teal-800 underline" href={href} target="_blank" rel="noopener noreferrer">{label}: {text || href}</a>;
 }
 
-const fieldClass = "w-full rounded-lg border border-zinc-300 p-2";
+const fieldClass = "block w-full rounded-lg border border-zinc-300 p-2";
 
 export default function ClientCard({
   client,
@@ -83,13 +83,13 @@ export default function ClientCard({
   }
 
   return (
-    <article className={`panel grid gap-4 p-4 ${style.card} ${deleting ? "opacity-70" : ""}`}>
+    <article className={`panel grid grid-cols-1 gap-3 p-3 sm:gap-4 sm:p-4 ${style.card} ${deleting ? "opacity-70" : ""}`}>
       {deleting && <p className="flex items-center gap-2 text-sm font-semibold text-rose-800" role="status"><span className="h-4 w-4 animate-spin rounded-full border-2 border-rose-700 border-r-transparent" /> Deleting client…</p>}
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex min-w-0 gap-3">
-          <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl text-base font-bold ${style.badge}`}>{number}</span>
+        <div className="flex min-w-0 max-w-full items-start gap-2 sm:gap-3">
+          <span className={`grid h-8 min-w-8 shrink-0 place-items-center rounded-lg px-1 text-xs font-bold ${style.badge}`}>{number}</span>
           <div className="min-w-0">
-            <h3 className="text-lg font-semibold">{client.businessName}</h3>
+            <h3 className="text-sm font-semibold sm:text-base">{client.businessName}</h3>
             <p className="text-sm text-zinc-600">{client.category || "Category not provided"}</p>
           </div>
         </div>
@@ -162,14 +162,14 @@ export default function ClientCard({
         </>
       )}
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3 xl:grid-cols-6">
         {STATUSES.map((status) => {
           const item = STATUS_STYLE[status];
           const current = status === client.status;
           const moving = movingTo === status;
           return (
             <button key={status} disabled={current || movingTo !== null} onClick={() => move(status)}
-              className={`flex h-11 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold ${current || moving ? item.active : item.idle}`}>
+              className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-1 text-xs font-semibold sm:text-sm ${current || moving ? item.active : item.idle}`}>
               {moving ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" /> : <Icon name={status} className="h-4 w-4" />}
               {moving ? "Moving…" : item.label}
             </button>

@@ -2,7 +2,7 @@ import { requireAuth } from "@/lib/auth";
 import { createFolderReport } from "@/lib/folder-report";
 import { getFolderReportData } from "@/lib/repositories";
 
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     await requireAuth();
     const { id } = await params;
@@ -13,10 +13,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const generatedAt = new Date();
     const slug = data.name.normalize("NFKD").replace(/\p{Mark}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
     const filename = `syp3-${slug ? `${slug}-` : ""}report-${generatedAt.toISOString().slice(0, 10)}.pdf`;
+    const disposition = new URL(request.url).searchParams.get("preview") === "1" ? "inline" : "attachment";
     return new Response(createFolderReport(data.name, data.clients, generatedAt), {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Content-Disposition": `${disposition}; filename="${filename}"`,
         "Cache-Control": "private, no-store",
       },
     });

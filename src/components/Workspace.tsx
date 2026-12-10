@@ -41,7 +41,7 @@ function WorkspaceContent({ initialFolders }: { initialFolders: FolderRecord[] }
   const [counts, setCounts] = useState(emptyCounts);
   const [dataVersion, setDataVersion] = useState(0);
   const [deletingFolderId, setDeletingFolderId] = useState("");
-  const [reportingFolderId, setReportingFolderId] = useState("");
+  const [reportRequested, setReportRequested] = useState(false);
   const [deletingClientId, setDeletingClientId] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [markdown, setMarkdown] = useState("");
@@ -76,6 +76,7 @@ function WorkspaceContent({ initialFolders }: { initialFolders: FolderRecord[] }
     noteState.current = { note: next?.note ?? "", dirty: false };
     setNoteEditorKey((value) => value + 1);
     setFolderId(id);
+    setReportRequested(false);
     setFillExisting(false);
     setStatus("call");
   }
@@ -116,31 +117,6 @@ function WorkspaceContent({ initialFolders }: { initialFolders: FolderRecord[] }
       await dialog.alert("Folder deletion failed", message);
     } finally {
       setDeletingFolderId("");
-    }
-  }
-
-  async function downloadReport(id: string) {
-    setReportingFolderId(id);
-    const fallback = "Could not download the folder report. Please try again.";
-    try {
-      const response = await fetch(`/api/folders/${id}/report`, { cache: "no-store" });
-      const contentType = response.headers.get("Content-Type") ?? "";
-      if (!response.ok || !contentType.startsWith("application/pdf")) {
-        const problem = contentType.startsWith("application/json") ? await response.json() : null;
-        throw new Error(problem?.error || fallback);
-      }
-      const url = URL.createObjectURL(await response.blob());
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = response.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1] ?? "syp3-client-report.pdf";
-      document.body.append(anchor);
-      anchor.click();
-      anchor.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 30_000);
-    } catch (caught) {
-      await dialog.alert("Report download failed", caught instanceof Error ? caught.message : fallback);
-    } finally {
-      setReportingFolderId("");
     }
   }
 
@@ -233,31 +209,40 @@ function WorkspaceContent({ initialFolders }: { initialFolders: FolderRecord[] }
   }
 
   const folder = folders.find((item) => item.id === folderId);
+  const reportUrl = folder && deletingFolderId !== folder.id ? `/api/folders/${folder.id}/report` : "";
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[288px_1fr]">
+    <div className="workspace-frame min-h-dvh lg:grid lg:grid-cols-[288px_minmax(0,1fr)]">
       <Sidebar folders={folders} activeId={folderId} open={sidebarOpen} onClose={() => setSidebarOpen(false)}
         onSelect={selectFolder} onCreate={createFolder} onRename={renameFolder} onDelete={deleteFolder} deletingFolderId={deletingFolderId} />
       <div className="min-w-0">
         <Navbar active={status} counts={counts} onChange={setStatus} onOpenFolders={() => setSidebarOpen(true)} />
-        <main className="mx-auto grid w-full max-w-5xl gap-4 px-3 py-4 sm:px-5">
+        <main className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-3 px-3 py-3 sm:gap-4 sm:px-5 sm:py-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="text-xl font-semibold wrap-anywhere">{folder?.name ?? "Create a folder"}</h2>
+              <h2 className="text-base font-semibold sm:text-xl">{folder?.name ?? "Create a folder"}</h2>
               <p className="text-sm text-zinc-600">{clients.length} in {status}</p>
             </div>
-            {folder && <button type="button" onClick={() => downloadReport(folder.id)}
-              disabled={Boolean(reportingFolderId) || deletingFolderId === folder.id}
-              className="min-h-11 shrink-0 rounded-xl border border-teal-200 bg-white px-4 text-sm font-semibold text-teal-900 hover:bg-teal-50 disabled:opacity-60">
-              {reportingFolderId === folder.id ? "Preparing…" : "Report"}
-            </button>}
-            {reportingFolderId && <span className="sr-only" role="status">Preparing folder report…</span>}
+            {reportUrl && <a href={reportUrl} download onClick={() => setReportRequested(true)}
+              className="inline-flex min-h-11 shrink-0 items-center rounded-xl border border-teal-200 bg-white px-4 text-sm font-semibold text-teal-900 hover:bg-teal-50">
+              Report
+            </a>}
           </div>
+          {reportUrl && <div aria-live="polite" className={reportRequested ? undefined : "sr-only"}>
+            {reportRequested && (
+              <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-950">
+                <p><strong>Download requested.</strong> Check Downloads. If it doesn’t appear, open the PDF and use your browser’s Save or Share menu.</p>
+                <a href={`${reportUrl}?preview=1`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 shrink-0 items-center font-semibold underline underline-offset-2">
+                  Open PDF
+                </a>
+              </div>
+            )}
+          </div>}
           {folder && (
-              <section className="panel grid gap-3 p-4">
+              <section className="panel grid grid-cols-1 gap-3 p-3 sm:p-4">
                 <label htmlFor="research" className="font-semibold">Paste the .md file of client data</label>
                 <textarea id="research" value={markdown} onChange={(event) => setMarkdown(event.target.value)} rows={8}
-                  placeholder="Paste scattered prospect research here." className="rounded-xl border border-zinc-300 p-3" />
+                  placeholder="Paste scattered prospect research here." className="w-full rounded-xl border border-zinc-300 p-3" />
                 <label className="flex min-h-11 items-center gap-2 text-sm text-zinc-700">
                   <input type="checkbox" checked={fillExisting} disabled={extracting} onChange={(event) => setFillExisting(event.target.checked)} className="h-4 w-4 shrink-0 accent-teal-800" />
                   Fill missing details on existing clients (keeps statuses and notes)
@@ -273,7 +258,7 @@ function WorkspaceContent({ initialFolders }: { initialFolders: FolderRecord[] }
               </section>
           )}
           {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-          <section className="grid gap-4">
+          <section className="grid grid-cols-1 gap-3 sm:gap-4">
             {clients.map((client, index) => <ClientCard key={client.id} client={client} number={index + 1} onStatus={changeStatus} onSave={saveClient} onDelete={deleteClient} deleting={deletingClientId === client.id} />)}
             {folder && !clients.length && <p className="panel p-5 text-sm text-zinc-600">No clients in {status}. Saved clients stay in MongoDB under their current menu: {STATUSES.filter((item) => counts[item] > 0).map((item) => `${item} (${counts[item]})`).join(", ") || "none yet"}.</p>}
           </section>

@@ -54,9 +54,14 @@ export default function Sidebar({
 
   return (
     <>
-      {open && <button aria-label="Close folders" className="fixed inset-0 z-40 bg-black/35 lg:hidden" onClick={onClose} />}
-      <aside className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(86vw,320px)] flex-col border-r border-zinc-200 bg-white p-4 transition-transform lg:sticky lg:top-0 lg:z-0 lg:w-72 lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
-        <h2 className="mb-3 font-semibold">Folders</h2>
+      {open && <div aria-hidden="true" className="fixed inset-0 z-40 bg-black/35 lg:hidden" onClick={onClose} />}
+      <aside className={`folder-drawer fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(86vw,320px)] flex-col border-r border-zinc-200 bg-white pr-4 transition-[transform,visibility] lg:visible lg:sticky lg:top-0 lg:z-0 lg:w-72 lg:translate-x-0 ${open ? "visible translate-x-0" : "invisible -translate-x-full"}`}>
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="font-semibold">Folders</h2>
+          <button type="button" aria-label="Close folders" onClick={onClose} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg hover:bg-zinc-100 lg:hidden">
+            <Icon name="close" />
+          </button>
+        </div>
         <nav aria-label="Client folders" className="grid min-h-0 flex-1 content-start gap-2 overflow-y-auto">
           {folders.map((folder) => (
             <div key={folder.id} className={`rounded-xl p-2 ${activeId === folder.id ? "bg-teal-50 ring-1 ring-teal-700" : "hover:bg-zinc-100"}`}>
